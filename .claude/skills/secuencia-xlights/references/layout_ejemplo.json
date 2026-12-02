@@ -1,0 +1,26 @@
+{
+  "_info": "Configuracion de la skill secuencia-xlights para este show. 'roles' traduce los roles internos del generador a grupos/modelos reales; null = no existe. 'melodia' = elementos sueltos de izquierda a derecha que siguen la melodia en las partes tranquilas.",
+  "puerto": 49913,
+  "roles": {
+    "Todo": "Todo",
+    "Matrix": "Matrix",
+    "Megatree": "Megatree",
+    "MegaStar": "MegaStar",
+    "Arcos": "Arcos",
+    "Minitrees": "Minitrees",
+    "MinitreesJardin": "MinitreesJardin",
+    "MinitreesEntrada": "MinitreesEntrada",
+    "Bolas": "Bolas",
+    "BolasJardin": "BolasJardin",
+    "BolasEntrada": "BolasEntrada",
+    "EntreBolas": "EntreBolas",
+    "Tejado": "Tejado",
+    "Cornisa": "Cornisa",
+    "Snows": "Snows",
+    "VentanaHab": "VentanaHab",
+    "VentanaTej": "VentanaTej",
+    "Nacimiento": "Nacimiento",
+    "Belen_Estrella": "Belen_Estrella"
+  },
+  "melodia": ["Star-1", "Star-2", "Star-3", "Star-4", "Star-5", "Star-6", "Star-7", "Star-8", "Star-9", "Star-10", "Star-11", "Star-12", "Star-13", "Star-14", "Star-15"]
+}

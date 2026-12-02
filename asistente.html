@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Habla con la casa</title>
+<style>
+  :root { --rojo:#c8102e; --verde:#0b6e3b; --oro:#f4c430; --fondo:#0b1622; --texto:#f5f1e8; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; color:var(--texto); overflow:hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { background: radial-gradient(ellipse at 50% 120%, #1d3a5c 0%, #0b1622 60%, #050b12 100%);
+    display:grid; grid-template-rows:auto 1fr auto; padding:14px 20px; gap:6px; }
+  /* nieve */
+  .copo { position:fixed; top:-12px; color:#fff; opacity:.7; pointer-events:none; animation: caer linear infinite; z-index:0; }
+  @keyframes caer { to { transform: translate(var(--dx), 105vh) rotate(360deg); } }
+  #suelo { position:fixed; left:0; right:0; bottom:0; height:16vh; background:linear-gradient(#e8f0f8, #c9d6e3);
+    border-radius:50% 50% 0 0 / 30% 30% 0 0; z-index:0; opacity:.9; }
+  body > * { position:relative; z-index:1; }
+
+  #arriba { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  #arriba h1 { margin:0; font-size:clamp(20px,3vw,30px); }
+  #sonando { font-size:clamp(15px,2vw,20px); background:#0006; padding:6px 14px; border-radius:999px; }
+  #sonando b { color:var(--oro); font-weight:600; }
+
+  /* escena: casa + bocadillo */
+  #escena { display:flex; align-items:center; justify-content:center; gap:2vw; min-height:0; }
+  #lado-casa { display:flex; flex-direction:column; align-items:center; min-height:0; height:100%; justify-content:center;
+    flex:0 1 auto; transition: flex .4s; }
+  #casa { height:min(58vh, 70vw); width:auto; max-width:100%; cursor:pointer; touch-action:manipulation; overflow:visible;
+    -webkit-tap-highlight-color: transparent; }
+  #subtitulos { text-align:center; max-width:min(720px, 92vw); min-height:3.2em; margin-top:4px; }
+  #oido { font-size:clamp(16px,2.2vw,22px); opacity:.75; font-style:italic; min-height:1.2em; }
+  #oido.provisional { opacity:.5; }
+  #dicho { font-size:clamp(19px,2.7vw,28px); font-weight:600; line-height:1.3; text-shadow:0 2px 6px #000a; }
+
+  /* ---- La casa: piezas y estados (clase en #casa: reposo / escuchando / pensando / hablando) ---- */
+  #casa * { transform-box: fill-box; }
+  #cuerpo { transform-origin: 50% 100%; }
+  #casa.reposo #cuerpo { animation: respirar 3.5s ease-in-out infinite; }
+  #casa.hablando #cuerpo { animation: botar .45s ease-in-out infinite; }
+  #casa.escuchando #cuerpo { animation: inclinar 2.4s ease-in-out infinite; }
+  @keyframes respirar { 50% { transform: scale(1.015, .985); } }
+  @keyframes botar { 50% { transform: translateY(-5px) scale(1.01, .99); } }
+  @keyframes inclinar { 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
+
+  .parpado { transform-origin: 50% 0; transform: scaleY(0); animation: parpadeo 4.2s infinite; }
+  #ojo-der .parpado { animation-delay: .04s; }
+  @keyframes parpadeo { 0%, 92%, 100% { transform: scaleY(0); } 95% { transform: scaleY(1); } }
+  .pupila { transition: transform .35s ease; transform-origin: 50% 50%; }
+  #casa.escuchando .pupila { transform: scale(1.25); }
+  #casa.pensando .pupila { transform: translate(7px, -9px); }
+  #casa.hablando .pupila { animation: mirar 3s ease-in-out infinite; }
+  @keyframes mirar { 30% { transform: translate(-3px, 1px); } 60% { transform: translate(3px, 0); } }
+  .ceja { transition: transform .3s; transform-origin: 50% 50%; }
+  #casa.escuchando .ceja { transform: translateY(-7px); }
+  #casa.pensando #ceja-der { transform: translateY(-9px) rotate(8deg); }
+  #casa.pensando #ceja-izq { transform: translateY(2px); }
+
+  #boca-cerrada, #boca-abierta, #boca-o { transition: opacity .15s; }
+  #boca-abierta, #boca-o { opacity:0; }
+  #casa.hablando #boca-cerrada, #casa.pensando #boca-cerrada { opacity:0; }
+  #casa.hablando #boca-abierta { opacity:1; transform-origin: 50% 20%; animation: hablar .5s infinite; }
+  #casa.pensando #boca-o { opacity:1; }
+  #casa.escuchando #boca-cerrada { transform: scale(1.1); transform-origin: 50% 50%; }
+  @keyframes hablar { 0% { transform: scaleY(.25); } 20% { transform: scaleY(1); } 40% { transform: scaleY(.45); }
+    60% { transform: scaleY(.9); } 80% { transform: scaleY(.3); } 100% { transform: scaleY(.25); } }
+
+  .luz { animation: brillo 1.6s infinite; }
+  .luz:nth-child(3n+1) { animation-delay: -.5s; } .luz:nth-child(3n+2) { animation-delay: -1.1s; }
+  #casa.escuchando .luz { animation-duration: .5s; }
+  #casa.hablando .luz { animation-duration: .9s; }
+  @keyframes brillo { 50% { opacity:.25; } }
+
+  .humo { opacity:0; animation: humo 4s ease-out infinite; transform-origin: 50% 50%; }
+  .humo:nth-child(2) { animation-delay: 1.3s; } .humo:nth-child(3) { animation-delay: 2.6s; }
+  #casa.pensando .humo { animation-duration: 1.8s; }
+  @keyframes humo { 0% { opacity:0; transform: translate(0,0) scale(.5); } 20% { opacity:.8; }
+    100% { opacity:0; transform: translate(14px,-70px) scale(1.6); } }
+
+  #pensar { opacity:0; transition: opacity .3s; }
+  #casa.pensando #pensar { opacity:1; }
+  #pensar circle.p { animation: puntos 1.2s infinite; }
+  #pensar circle.p:nth-of-type(2) { animation-delay: .2s; } #pensar circle.p:nth-of-type(3) { animation-delay: .4s; }
+  @keyframes puntos { 0%, 60%, 100% { transform: translateY(0); opacity:.4; } 30% { transform: translateY(-6px); opacity:1; } }
+  #oreja { opacity:0; transition: opacity .3s; }
+  #casa.escuchando #oreja { opacity:1; }
+  #oreja path { animation: ondas 1.2s infinite; }
+  #oreja path:nth-child(2) { animation-delay: .3s; }
+  @keyframes ondas { 0% { opacity:0; } 50% { opacity:1; } 100% { opacity:0; } }
+
+  /* ---- Bocadillo de comic ---- */
+  #bocadillo { display:none; position:relative; flex-direction:column; background:#fffdf5; color:#1b1b1b; border:5px solid #1b1b1b; border-radius:34px;
+    padding:20px 26px 22px; box-shadow: 8px 8px 0 #1b1b1bcc; max-height:calc(100% - 20px); max-width:min(46vw, 640px);
+    min-width:260px; flex:1 1 0; flex-direction:column;
+    font-family: "Comic Sans MS", "Comic Neue", "Chalkboard SE", "Marker Felt", cursive, sans-serif; }
+  #bocadillo.visible { display:flex; animation: pop .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { 0% { transform: scale(.2) rotate(-6deg); opacity:0; } 100% { transform: scale(1) rotate(0); opacity:1; } }
+  /* rabito apuntando a la casa (a la izquierda) */
+  #bocadillo::before, #bocadillo::after { content:""; position:absolute; top:46%; border-style:solid; }
+  #bocadillo::before { left:-40px; border-width:18px 40px 18px 0; border-color:transparent #1b1b1b transparent transparent; }
+  #bocadillo::after { left:-29px; border-width:12px 30px 12px 0; border-color:transparent #fffdf5 transparent transparent; }
+  #b-titulo { margin:0 34px 10px 0; font-size:clamp(22px,2.8vw,32px); color:var(--rojo); line-height:1.15; }
+  #b-lista { margin:0; padding-left:1.2em; font-size:clamp(18px,2.2vw,25px); line-height:1.4; overflow-y:auto; min-height:0; }
+  #b-lista.dos { column-count:2; column-gap:28px; }
+  #b-lista li { break-inside: avoid; margin-bottom:2px; }
+  #b-lista li::marker { color:var(--verde); }
+  #b-cerrar { position:absolute; top:10px; right:12px; width:42px; height:42px; border-radius:50%; border:3px solid #1b1b1b;
+    background:#fff; font-size:22px; font-weight:900; line-height:1; cursor:pointer; color:#1b1b1b; }
+  @media (orientation: portrait) {
+    #escena { flex-direction:column-reverse; }
+    #bocadillo { max-width:94vw; width:94vw; max-height:42vh; flex:0 1 auto; }
+    #bocadillo::before { left:50%; top:auto; bottom:-40px; border-width:40px 18px 0 18px; border-color:#1b1b1b transparent transparent transparent; }
+    #bocadillo::after { left:calc(50% + 6px); top:auto; bottom:-29px; border-width:30px 12px 0 12px; border-color:#fffdf5 transparent transparent transparent; }
+    body.con-bocadillo #casa { height:min(34vh, 70vw); }
+  }
+
+  /* ---- Abajo: boton de hablar ---- */
+  #abajo { display:flex; flex-direction:column; align-items:center; gap:6px; }
+  #boton { min-width:220px; padding:16px 30px; border-radius:999px; border:none; background:var(--rojo); color:#fff;
+    font-size:clamp(18px,2.4vw,24px); font-weight:700; cursor:pointer; box-shadow:0 0 0 0 rgba(200,16,46,.6);
+    transition: transform .15s, background .2s; touch-action:manipulation; }
+  #boton:active { transform:scale(.96); }
+  #boton.escuchando { animation: pulso 1.2s infinite; background:#e0142f; }
+  #boton.pensando { background:#6b5a1e; }
+  #boton.hablando { background:var(--verde); }
+  @keyframes pulso { 0%{box-shadow:0 0 0 0 rgba(224,20,47,.7)} 100%{box-shadow:0 0 0 26px rgba(224,20,47,0)} }
+  #estado { font-size:16px; min-height:20px; opacity:.9; color:#123; font-weight:600; }
+  #texto { display:none; width:min(640px,100%); gap:8px; }
+  #texto input { flex:1; font-size:20px; padding:12px 14px; border-radius:12px; border:2px solid #0003; }
+  #texto button { font-size:20px; padding:12px 18px; border-radius:12px; border:none; background:var(--verde); color:#fff; }
+</style>
+</head>
+<body>
+<div id="suelo"></div>
+<header id="arriba">
+  <h1>🎄 Habla con la casa</h1>
+  <div id="sonando">Cargando…</div>
+</header>
+<main id="escena">
+  <div id="lado-casa">
+    <svg id="casa" class="reposo" viewBox="0 0 400 410" role="button" aria-label="Toca la casa para hablar">
+      <!-- nube de pensar -->
+      <g id="pensar">
+        <circle cx="92" cy="92" r="6" fill="#fff"/><circle cx="74" cy="68" r="10" fill="#fff"/>
+        <ellipse cx="52" cy="32" rx="44" ry="28" fill="#fff"/>
+        <circle class="p" cx="34" cy="34" r="6" fill="#555"/><circle class="p" cx="52" cy="34" r="6" fill="#555"/><circle class="p" cx="70" cy="34" r="6" fill="#555"/>
+      </g>
+      <!-- ondas de escuchar -->
+      <g id="oreja" fill="none" stroke="#f4c430" stroke-width="6" stroke-linecap="round">
+        <path d="M352 238 Q366 262 352 286"/><path d="M366 224 Q388 262 366 300"/>
+      </g>
+      <g id="cuerpo">
+        <!-- chimenea y humo -->
+        <g><circle class="humo" cx="288" cy="62" r="11" fill="#dfe6ee"/><circle class="humo" cx="288" cy="62" r="11" fill="#dfe6ee"/><circle class="humo" cx="288" cy="62" r="11" fill="#dfe6ee"/></g>
+        <rect x="270" y="70" width="36" height="80" fill="#8a3b2b" stroke="#5e2519" stroke-width="4"/>
+        <rect x="264" y="64" width="48" height="14" rx="3" fill="#a0493a" stroke="#5e2519" stroke-width="4"/>
+        <!-- tejado -->
+        <polygon points="26,188 200,58 374,188" fill="#b3202c" stroke="#7a121c" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M60 170 Q200 66 340 170" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".85" stroke-dasharray="40 14"/>
+        <g id="luces"></g>
+        <!-- corona -->
+        <circle cx="200" cy="138" r="18" fill="none" stroke="#1a7f43" stroke-width="9"/>
+        <path d="M191 154 L200 146 L209 154 M200 146 L194 166 M200 146 L206 166" stroke="#e01b2f" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <!-- paredes -->
+        <rect x="64" y="184" width="272" height="206" rx="12" fill="#f3e2c7" stroke="#b48c5a" stroke-width="6"/>
+        <!-- cejas -->
+        <path id="ceja-izq" class="ceja" d="M106 212 Q140 196 174 210" fill="none" stroke="#5a3a1e" stroke-width="8" stroke-linecap="round"/>
+        <path id="ceja-der" class="ceja" d="M226 210 Q260 196 294 212" fill="none" stroke="#5a3a1e" stroke-width="8" stroke-linecap="round"/>
+        <!-- ojos = ventanas -->
+        <g id="ojo-izq">
+          <rect x="106" y="222" width="68" height="66" rx="12" fill="#ffe7a0" stroke="#6b4423" stroke-width="6"/>
+          <g class="pupila"><circle cx="140" cy="256" r="15" fill="#2a1a10"/><circle cx="146" cy="250" r="5" fill="#fff"/></g>
+          <rect class="parpado" x="106" y="222" width="68" height="66" rx="12" fill="#d8b98a" stroke="#6b4423" stroke-width="6"/>
+        </g>
+        <g id="ojo-der">
+          <rect x="226" y="222" width="68" height="66" rx="12" fill="#ffe7a0" stroke="#6b4423" stroke-width="6"/>
+          <g class="pupila"><circle cx="260" cy="256" r="15" fill="#2a1a10"/><circle cx="266" cy="250" r="5" fill="#fff"/></g>
+          <rect class="parpado" x="226" y="222" width="68" height="66" rx="12" fill="#d8b98a" stroke="#6b4423" stroke-width="6"/>
+        </g>
+        <!-- mofletes -->
+        <circle cx="104" cy="318" r="16" fill="#ff7b7b" opacity=".45"/><circle cx="296" cy="318" r="16" fill="#ff7b7b" opacity=".45"/>
+        <!-- boca -->
+        <path id="boca-cerrada" d="M160 314 Q200 350 240 314" fill="none" stroke="#5a2d1a" stroke-width="7" stroke-linecap="round"/>
+        <g id="boca-abierta">
+          <path d="M158 308 Q200 314 242 308 Q234 366 200 366 Q166 366 158 308 Z" fill="#5a1a1a" stroke="#3d1010" stroke-width="4"/>
+          <ellipse cx="200" cy="352" rx="18" ry="8" fill="#e85a6a"/>
+        </g>
+        <ellipse id="boca-o" cx="208" cy="326" rx="10" ry="12" fill="#5a1a1a"/>
+      </g>
+    </svg>
+    <div id="subtitulos" aria-live="polite">
+      <div id="oido"></div>
+      <div id="dicho">¡Hola! Tócame o pulsa el botón y háblame: pídeme una canción o pregúntame qué podemos hacer.</div>
+    </div>
+  </div>
+  <div id="bocadillo" aria-live="polite">
+    <button id="b-cerrar" aria-label="Cerrar">✕</button>
+    <h2 id="b-titulo"></h2>
+    <ul id="b-lista"></ul>
+  </div>
+</main>
+<footer id="abajo">
+  <button id="boton" aria-label="Pulsa para hablar">🎤 Pulsa y habla</button>
+  <div id="estado"></div>
+  <form id="texto"><input id="entrada" placeholder="Escribe aquí…" autocomplete="off"><button>Enviar</button></form>
+</footer>
+<script>
+const boton = document.getElementById('boton'), estado = document.getElementById('estado'), casa = document.getElementById('casa');
+const oidoEl = document.getElementById('oido'), dichoEl = document.getElementById('dicho');
+const INACTIVIDAD_MS = 2 * 60 * 1000; // sin hablar 2 min = otra persona: conversacion nueva
+const BOCADILLO_MS = 60 * 1000;       // el bocadillo se queda un minuto (o hasta cerrarlo / otro nuevo)
+let sesion = nuevaSesion(), ultimaActividad = Date.now(), modo = 'libre', seguirConversacion = false, vozES = null;
+
+// ---- Decorado: luces del tejado y nieve ----
+(function decorar() {
+  const g = document.getElementById('luces'), cols = ['#ff3b3b', '#3bd16f', '#ffd23b', '#3b9bff', '#ffffff'];
+  const pts = [];
+  for (let i = 0; i <= 8; i++) pts.push([30 + i * (170 / 8), 186 - i * (126 / 8)]);
+  for (let i = 1; i <= 8; i++) pts.push([200 + i * (170 / 8), 60 + i * (126 / 8)]);
+  pts.forEach(([x, y], i) => {
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', x); c.setAttribute('cy', y + 4); c.setAttribute('r', 7); c.setAttribute('class', 'luz');
+    c.setAttribute('fill', cols[i % cols.length]); g.appendChild(c);
+  });
+  for (let i = 0; i < 28; i++) {
+    const s = document.createElement('div'); s.className = 'copo'; s.textContent = '❄';
+    s.style.left = Math.random() * 100 + 'vw'; s.style.fontSize = (8 + Math.random() * 14) + 'px';
+    s.style.animationDuration = (9 + Math.random() * 12) + 's'; s.style.animationDelay = (-Math.random() * 20) + 's';
+    s.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px'); document.body.appendChild(s);
+  }
+})();
+
+function nuevaSesion() { return 'tablet-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+// Texto bajo la casa: 'yo' = lo que se ha oido, 'casa' = lo que dice la casa
+function burbuja(texto, quien, provisional) {
+  if (quien === 'yo') { oidoEl.textContent = texto ? '«' + texto + '»' : ''; oidoEl.classList.toggle('provisional', !!provisional); }
+  else dichoEl.textContent = texto;
+}
+function ponerModo(m, txt) {
+  modo = m;
+  boton.className = m === 'libre' ? '' : m;
+  boton.textContent = { libre: '🎤 Pulsa y habla', escuchando: '👂 Te escucho…', pensando: '🤔 Pensando…', hablando: '🔇 Toca para callar' }[m];
+  casa.setAttribute('class', m === 'libre' ? 'reposo' : m);
+  estado.textContent = txt || '';
+}
+
+// ---- Bocadillo de comic para la informacion larga ----
+const bocadillo = document.getElementById('bocadillo');
+let temporizadorBocadillo = null;
+function mostrarBocadillo(b) {
+  if (!b || !b.lineas || !b.lineas.length) return;
+  document.getElementById('b-titulo').textContent = b.titulo || '';
+  const ul = document.getElementById('b-lista'); ul.innerHTML = '';
+  b.lineas.forEach(l => { const li = document.createElement('li'); li.textContent = l; ul.appendChild(li); });
+  ul.classList.toggle('dos', b.lineas.length > 7 && matchMedia('(orientation: landscape)').matches);
+  bocadillo.classList.remove('visible'); void bocadillo.offsetWidth; // reinicia la animacion
+  bocadillo.classList.add('visible'); document.body.classList.add('con-bocadillo');
+  clearTimeout(temporizadorBocadillo); temporizadorBocadillo = setTimeout(ocultarBocadillo, BOCADILLO_MS);
+}
+function ocultarBocadillo() { bocadillo.classList.remove('visible'); document.body.classList.remove('con-bocadillo'); clearTimeout(temporizadorBocadillo); }
+document.getElementById('b-cerrar').addEventListener('click', e => { e.stopPropagation(); ocultarBocadillo(); });
+
+// ---- Voz de la casa (sintesis) ----
+function elegirVoz() {
+  const voces = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
+  vozES = voces.find(v => /es-ES/i.test(v.lang) && /google|natural|online/i.test(v.name)) || voces.find(v => /es-ES/i.test(v.lang)) || voces[0] || null;
+}
+if ('speechSynthesis' in window) { elegirVoz(); speechSynthesis.onvoiceschanged = elegirVoz; }
+function decir(texto) {
+  return new Promise(ok => {
+    if (!('speechSynthesis' in window)) return ok();
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(texto); u.lang = 'es-ES'; if (vozES) u.voice = vozES; u.rate = 1.02;
+    u.onend = u.onerror = () => ok();
+    speechSynthesis.speak(u);
+  });
+}
+
+// ---- Escucha (reconocimiento de voz del navegador) ----
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+if (!SR || !window.isSecureContext) {
+  document.getElementById('texto').style.display = 'flex';
+  estado.textContent = !SR ? 'Este navegador no reconoce la voz: usa Chrome. Mientras, puedes escribir.'
+    : 'El micrófono necesita HTTPS o la opción de Chrome para esta dirección (ver instrucciones). Mientras, puedes escribir.';
+}
+function escuchar() {
+  if (!SR) return;
+  speechSynthesis.cancel();
+  rec = new SR(); rec.lang = 'es-ES'; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
+  let oido = '';
+  burbuja('', 'yo');
+  rec.onresult = e => {
+    let txt = '', final = '';
+    for (const r of e.results) { if (r.isFinal) final += r[0].transcript; else txt += r[0].transcript; }
+    oido = (final + ' ' + txt).trim();
+    burbuja(oido, 'yo', true);
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') estado.textContent = 'No tengo permiso para el micrófono.';
+    else if (e.error === 'no-speech') estado.textContent = seguirConversacion ? '' : 'No te he oído. Pulsa y vuelve a probar.';
+  };
+  rec.onend = () => {
+    rec = null;
+    const texto = oido.trim();
+    if (texto) { burbuja(texto, 'yo'); enviar(texto, true); } else ponerModo('libre', estado.textContent);
+    seguirConversacion = false;
+  };
+  ponerModo('escuchando', 'Habla ahora…');
+  try { rec.start(); } catch (e) { ponerModo('libre', 'No se ha podido abrir el micrófono.'); }
+}
+
+async function enviar(texto, yaMostrado) {
+  if (Date.now() - ultimaActividad > INACTIVIDAD_MS) { sesion = nuevaSesion(); ocultarBocadillo(); }
+  ultimaActividad = Date.now();
+  if (!yaMostrado) burbuja(texto, 'yo');
+  ponerModo('pensando');
+  let respuesta, bocadilloNuevo = null;
+  try {
+    const r = await fetch('/asistente/hablar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sesion, texto }) });
+    const d = await r.json();
+    respuesta = d.respuesta || 'Perdona, no te he entendido.'; bocadilloNuevo = d.bocadillo || null;
+  } catch (e) { respuesta = 'No consigo hablar con la casa. Prueba otra vez en un momento.'; }
+  burbuja(respuesta, 'casa');
+  if (bocadilloNuevo) mostrarBocadillo(bocadilloNuevo);
+  actualizarCola();
+  ponerModo('hablando');
+  await decir(respuesta);
+  ultimaActividad = Date.now();
+  // Si la casa pregunta algo, se vuelve a escuchar sola para seguir la conversacion sin tocar
+  if (modo === 'hablando' && /\?\s*$/.test(respuesta) && SR && window.isSecureContext) { seguirConversacion = true; escuchar(); }
+  else if (modo === 'hablando') ponerModo('libre');
+}
+
+function pulsar() {
+  if (modo === 'escuchando' && rec) { rec.stop(); return; }
+  if (modo === 'hablando') { speechSynthesis.cancel(); ponerModo('libre'); return; }
+  if (modo === 'pensando') return;
+  if (!SR || !window.isSecureContext) { document.getElementById('entrada').focus(); return; }
+  escuchar();
+}
+boton.addEventListener('click', pulsar);
+casa.addEventListener('click', pulsar);
+document.getElementById('texto').addEventListener('submit', e => {
+  e.preventDefault(); const i = document.getElementById('entrada'); const t = i.value.trim(); if (t && modo !== 'pensando') { i.value = ''; enviar(t); }
+});
+
+// ---- Lo que suena (misma API que la web); la cola la cuenta la casa en el bocadillo cuando se pregunta ----
+async function actualizarCola() {
+  try {
+    const d = await (await fetch('/canciones')).json();
+    const s = (d.sonando || '').trim(), n = (d.cancionesCola || []).length;
+    const el = document.getElementById('sonando');
+    el.innerHTML = (s ? '🎵 <b></b>' : '✨ Animaciones de fondo') + (n ? ' · ' + n + ' en cola' : '');
+    if (s) el.querySelector('b').textContent = s;
+  } catch (e) { document.getElementById('sonando').textContent = 'Sin conexión con la casa'; }
+}
+actualizarCola(); setInterval(actualizarCola, 5000);
+if ('wakeLock' in navigator) { const pedir = () => navigator.wakeLock.request('screen').catch(() => {}); pedir(); document.addEventListener('visibilitychange', () => { if (!document.hidden) pedir(); }); }
+</script>
+</body>
+</html>

@@ -1444,6 +1444,13 @@ app.get('/mensaje', async (req, res) => {
     res.json({mensaje: fs.readFileSync(txt, { encoding: 'utf-8' })})
 })
 
+// Asistente de voz para la tablet: pagina /asistente y POST /asistente/hablar (ver webserver/asistente.js)
+try {
+    require('./asistente')(app, () => WEB_DATA, port)
+} catch (e) {
+    console.log(now() + ' Asistente de voz desactivado: ' + e.message)
+}
+
 app.listen(port, () => {
 
     console.log(now() + ' ' + `Marin Falcon app STARTED and listening on http://${BASE_URL(port)}`)
