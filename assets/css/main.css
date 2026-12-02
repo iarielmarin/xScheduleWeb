@@ -1,10 +1,5 @@
 body {
-    background-image: url('../img/fondo.jpg');
-    background-repeat: no-repeat repeat-y;
-    font-family: 'Verdana';
-    backdrop-filter: blur(3px);
-    background-color: green;
-    min-width: 100wh;
+    min-width: 100vw;
     min-height: 100vh;
     touch-action: manipulation; /* Evita el zoom con doble toque */
 }
@@ -114,34 +109,6 @@ a {
   margin-top: 50px;
 }
 
-dialog {
-  background-color: #f3f3f3;
-  border: none;
-  border-radius: 10px;
-  width: 90%;
-  max-width: 400px;
-  padding: 20px;
-  position: fixed;          /* Asegura que se mantenga fijo en la pantalla */
-  top: 50%;                 /* Lo posiciona en el 50% del alto de la pantalla */
-  left: 50%;                /* Lo posiciona en el 50% del ancho de la pantalla */
-  transform: translate(-50%, -50%); /* Lo centra exactamente en el medio */
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-  opacity: 0;
-  transition: transform 0.3s ease-out, opacity 0.3s ease-out;
-}
-
-dialog[open] {
-  transform: translate(-50%, -50%);
-  opacity: 1;
-}
-
-.dialog-content {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  color: #333;
-}
-
 .close-btn {
   position: absolute;
   top: 10px;
@@ -198,3 +165,31 @@ textarea {
 body.no-scroll {
   overflow: hidden;
 }
+
+.novedad {
+    position: relative;
+    top: -17px;
+    right: -12vw;
+    background-color: red;
+    color: white;
+    font-size: 8px;
+    font-weight: bold;
+    padding: 5px 10px;
+    border-radius: 15px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    z-index: 10;
+}
+
+  /*
+  .novedad::after {
+    content: '';
+    position: absolute;
+    top: 100%; 
+    right: 120px; 
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 8px 8px 0 8px; 
+    border-color: red transparent transparent transparent; 
+  }
+  */

@@ -7,6 +7,7 @@ const express = require('express'),
     port = 3000,
     decicatorias_max = 5,
     path = require('path');
+    
 
 const {
     PLAYLIST_CANCIONES,
@@ -71,7 +72,7 @@ WEB_DATA.simon_dice_record = {
     fecha: undefined
 }  // Se guarda el jugador y la puntuacion del record
 
-const kahootPreguntasMax = 3
+const kahootPreguntasMax = 5
 const kahootSecuencias = {
     // Inicio
     inicio: "kahoot_inicio", // 13s
@@ -105,6 +106,7 @@ function reiniciarKahootVariables() {
     WEB_DATA.kahootJugadores = [] // {nombre: string, puntuacion: int, color: string}
     WEB_DATA.kahootJugadoresRespondido = []
     WEB_DATA.bucleIniciado = 0
+    WEB_DATA.kahootUndefined = 0
     WEB_DATA.kahootColores = ['azul','amarillo','blanco','magenta','cian','naranja']
 }
 reiniciarKahootVariables()
@@ -113,6 +115,11 @@ reiniciarKahootVariables()
 function now(){
     var now = new Date()
     return now
+}
+
+function sleepSync(miliseconds) {
+  const end = Date.now() + miliseconds;
+  while (Date.now() < end) {}
 }
 
 app.use(express.json())
@@ -248,7 +255,7 @@ app.post('/simon', async (req, res) => {
             WEB_DATA.secuenciaSimon.push(WEB_DATA.colors[colorIndexRandom])
             WEB_DATA.simon_dice_status = 'sds_starting'
             console.log(now() + ' ' + "[simon dice]: STARTING " + WEB_DATA.secuenciaSimon)
-            await setVolumenFueraDeHora(5)
+            await setVolumenFueraDeHora(0)
             await encolarCancion('simon_dice_inicio', PLAYLIST_SIMON)
             // encolamos la primera
             for (let i = 0; i < WEB_DATA.secuenciaSimon.length; i++) {
@@ -363,11 +370,7 @@ function setSimonTimer(jugador, segundos, post) {
         delete WEB_DATA.temporizadoresSimon[jugador]
 
         //Encolar todas las peticiones hasta el siguiente simon dice
-        let reqEncolar
-        while (WEB_DATA.colaInterna.length > 0 && (WEB_DATA.colaInterna[0].body.cancion.includes('Simon dice') || WEB_DATA.colaInterna[0].body.cancion.includes('kahoot'))) {
-            reqEncolar = WEB_DATA.colaInterna.shift()
-            encolarCancionDedicatoriaPost(reqEncolar)
-        }
+        encolarHastaJuego()
 
     }, segundos * 1000); // segundos de timeout
 }
@@ -425,7 +428,7 @@ app.post('/canciones', async (req, res) => {
 
     if (cancion == 'Cumpleaños Feliz') {
         encolarCancionFelizCumplePost(req)    // Validar si el comentario es inapropiado
-    } else if (cancion == 'Mensaje del dia') {        
+    } else if (cancion == 'Mensaje del dia') {
         if (WEB_DATA.cancionesEnProceso.includes(cancion)) {
             return res.json({
                 success: false,
@@ -443,7 +446,7 @@ function encolarCancionDedicatoriaPost(req) {
     let cancion = body.cancion
 
     if (!WEB_DATA.canciones.includes(cancion))
-        return res.status(500).json({ response: 'La canción no se encuentra en la playlist' })
+        return console.error('La canción '+ cancion + 'no se encuentra en la playlist' )
 
     WEB_DATA.cancionesEnProceso.push(cancion)
 
@@ -647,7 +650,6 @@ function encolarCancionMensajeDelDiaPost(req) {
     fs.appendFileSync(txt, now() + ' ' + cancion + '\n')
 
     if (dedicatoria) {
-
         fileName = `Mensaje del dia`
         let seq = 'secuencias/' + fileName + '.xsq'
         let txt = saveDirectory + fileName + '.txt'
@@ -888,11 +890,13 @@ app.post('/comentarios', async (req, res) => {
     }
   });
 
+// Esta funcion se llama constatemente desde la web y actualiza todos los datos del juego
 app.get('/kahoot', async (req, res) => {
     const { jugador } = req.query
 
-    if (WEB_DATA.kahootJugadores.length && WEB_DATA.kahootJugadores.filter(jug => jug.nombre == jugador)  <= 0) {
-        return res.json({})
+    if (WEB_DATA.kahootJugadores.length == 0 || WEB_DATA.kahootJugadores.filter(jug => jug.nombre == jugador)  <= 0) {
+        return res.redirect(`http://${BASE_URL()}/xScheduleWeb/index.html`)
+        //return res.json({})
     }
 
     setKahootTimeout(jugador)
@@ -906,8 +910,10 @@ app.get('/kahoot', async (req, res) => {
     })
 })
 
+// Esta funcion se llama con los botones de respuesta
 app.post('/kahoot', async (req, res) => {
     let { jugador, respuesta } = req.body
+    console.log(now() + ' ' + 'Respuesta de ' + jugador +' - '+ respuesta)
 
     // El jugador ya ha respondido
     if (WEB_DATA.kahootJugadoresRespondido.filter(jug => jug !== jugador) > 0) {
@@ -920,18 +926,17 @@ app.post('/kahoot', async (req, res) => {
     WEB_DATA.kahootJugadoresRespondido.push(jugador)
 })
 
+//Entra un nuevo jugador con el envio del formulario
 app.post('/kahoot/nuevo-jugador', async (req, res) => {
     // Si la partida esta en curso
     const { jugador } = req.body
+    console.log(now() + ' ' + 'Nuevo jugador ' + jugador)
 
-    // Si el jugador ya existe
-    if (WEB_DATA.kahootJugadores.filter(jug => jug.nombre === jugador).length > 0) {
-        return res.status(409).json({error: "Ese nombre ya existe en la partida, por favor, selecciona otro nombre para jugar"})
-    }
+
         // Se pone en modo de espera de jugadores
     if (WEB_DATA.kahootEstado === '') {
       WEB_DATA.kahootEstado = 'waitingPlayers'
-      console.log('Estado kahoot: ' + WEB_DATA.kahootEstado)
+      console.log(now() + ' ' + 'Estado kahoot: ' + WEB_DATA.kahootEstado)
     }
 
     // Verificar si hay un color disponible
@@ -947,60 +952,76 @@ app.post('/kahoot/nuevo-jugador', async (req, res) => {
     }
     const colorAsignado = coloresDisponibles[0];
 
-    // Crear objeto del jugador
     let jugadorObj = { nombre: jugador, puntuacion: 0, color: colorAsignado };    
-    WEB_DATA.kahootJugadores.push(jugadorObj)
-    setKahootTimeout(jugadorObj.nombre)
+    // Si el jugador no existe
+    if (WEB_DATA.kahootJugadores.filter(jug => jug.nombre === jugador).length <= 0) {
+        // Crear objeto del jugador
+        
+        WEB_DATA.kahootJugadores.push(jugadorObj)
+        setKahootTimeout(jugadorObj.nombre)
+ //       return res.status(409).json({error: "Ese nombre ya existe en la partida, por favor, selecciona otro nombre para jugar"})
+    }
     
     // Responder con éxito
     res.status(201).json({ mensaje: "Jugador registrado con éxito", jugador: jugadorObj });
 })
 
-function setKahootTimeout(jugador) {
+// Esta funcion elimina los jugadores inactivos 
+function setKahootTimeout(jugador,res) {
     clearTimeout(WEB_DATA.kahootTimeouts[jugador])
     WEB_DATA.kahootTimeouts[jugador] = setTimeout(() => {
         // Si da timeout y esta en el estado de cola, esperando jugadores o el juego parado se quita al jugador
         if (['queue', 'waitingPlayers', ''].includes(WEB_DATA.kahootEstado)) {
             WEB_DATA.kahootJugadores = WEB_DATA.kahootJugadores.filter(jug => jugador !== jug.nombre)
+            
             // Si no hay jugadores después de eliminarlo se reincian las variables
             if (WEB_DATA.kahootJugadores.length <= 0) {
                 finalizarKahoot()
             }
         }
-    }, 3000)
+    }, 10000)
 }
 
-app.get('/kahoot/inicio', async (req, res) => {
+// Se inicia el juego
+app.post('/kahoot/inicio', async (req, res) => {
+    console.log(now() + ' ' + 'Peticion inicio Kahoot **************************************************************')
     if (!['queue', 'waitingPlayers', ''].includes(WEB_DATA.kahootEstado)) {
         return;
     }
-    encolarCancion(kahootSecuencias.inicio, PLAYLIST_KAHOOT)
-    WEB_DATA.colaInterna.push(req)
-    WEB_DATA.cancionesCola.push("kahoot Navideño")
+    if (WEB_DATA.kahootJugadores.length == 0) {
+        return;
+    }
+    if (WEB_DATA.bucleIniciado == 0){
+        console.log(now() + ' ' + 'Kahoot Iniciado **************************************************************')
+        WEB_DATA.bucleIniciado = 1
+        setVolumenFueraDeHora(0)
+        encolarCancion(kahootSecuencias.inicio, PLAYLIST_KAHOOT)
+        WEB_DATA.colaInterna.push(req)
+        WEB_DATA.cancionesCola.push("kahoot Navideño - Únete (Trivial Navideño)")
 
-    WEB_DATA.kahootEstado = 'queue'
-    console.log('Estado kahoot: ' + WEB_DATA.kahootEstado)
-    
-    WEB_DATA.kahootInterval = setInterval(async () => {
-        let sonando = (await axios.get(URL_GET_PLAYING_STATUS)).data.step
-        if (sonando === kahootSecuencias.inicio) {
-            clearInterval(WEB_DATA.kahootInterval)
+        WEB_DATA.kahootEstado = 'queue'
+        console.log(now() + ' ' + 'Estado kahoot: ' + WEB_DATA.kahootEstado)
+        
+        WEB_DATA.kahootInterval = setInterval(async () => {
+            let sonando = (await axios.get(URL_GET_PLAYING_STATUS)).data.step
+            if (sonando === kahootSecuencias.inicio) {
+                clearInterval(WEB_DATA.kahootInterval)
 
-            // Procesar jugadores de forma asíncrona
-            for (let index = 0; index < WEB_DATA.kahootJugadores.length; index++) {
-                const jug = WEB_DATA.kahootJugadores[index];
-                jug.color = WEB_DATA.kahootColores[index];
-                let secuenciaJugador = `inicio_${jug.color}`;
-                fs.writeFileSync(`${SHOW_PATH}/secuencias/kahoot/jugador_${jug.color}.txt`, jug.nombre);
-                await renderizarEncolarKahoot(kahootSecuencias[secuenciaJugador]);
-            }            
+                // Procesar jugadores de forma asíncrona
+                for (let index = 0; index < WEB_DATA.kahootJugadores.length; index++) {
+                    const jug = WEB_DATA.kahootJugadores[index];
+                    let secuenciaJugador = `inicio_${jug.color}`;
+                    fs.writeFileSync(`${SHOW_PATH}/secuencias/kahoot/jugador_${jug.color}.txt`, jug.nombre);
+                    await renderizarEncolarKahoot(kahootSecuencias[secuenciaJugador]);
+                }            
 
-            if (WEB_DATA.bucleIniciado == 0) {
                 buclePreguntasKahoot()
+                console.log(now() + ' ' + 'Kahoot bucle terminado **************************************************************')
+    
             }
-        }
-    }, 1000)
-    res.status(200);
+        }, 1000)
+    }
+res.status(200);
 })
 
 async function buclePreguntasKahoot() {
@@ -1013,19 +1034,21 @@ async function buclePreguntasKahoot() {
         // Filtrar los jugadores con la puntuación más alta
         const ganadores = WEB_DATA.kahootJugadores.filter(jugador => jugador.puntuacion === maxPuntuacion);
 
-        ganadores.forEach(jug => {
-            let secuenciaJugadorFin = `fin_${jug.color}`
-            renderizarEncolarKahoot(kahootSecuencias[secuenciaJugadorFin])
-        })
+        for (const jug of ganadores) {
+            let secuenciaJugadorFin = `fin_${jug.color}`;
+            await renderizarEncolarKahoot(kahootSecuencias[secuenciaJugadorFin]);
+        }
         WEB_DATA.kahootEstado = 'quit'
-        console.log('Estado kahoot: ' + WEB_DATA.kahootEstado)
+        console.log(now() + ' ' + 'Estado kahoot: ' + WEB_DATA.kahootEstado)
         setTimeout(finalizarKahoot, 10000)
+        
         return
     }
-    WEB_DATA.bucleIniciado = 1
+
+
     // Ponemos en running y lanzamos el cambio
     WEB_DATA.kahootEstado = 'running'
-    console.log('Estado kahoot: ' + WEB_DATA.kahootEstado)
+    console.log(now() + ' ' + 'Estado kahoot: ' + WEB_DATA.kahootEstado)
 
 
     // Copio un sonido de cambiuo aleatorio
@@ -1040,7 +1063,7 @@ async function buclePreguntasKahoot() {
         if (err) {
             console.error('Error al copiar el archivo:', err);
         } else {
-            console.log(`Archivo copiado exitosamente: ${archivoOrigen} -> ${destinoPath}`);
+            console.log(now() + ' ' + `Archivo copiado exitosamente: ${archivoOrigen} -> ${destinoPath}`);
         }
     });
 
@@ -1056,45 +1079,59 @@ async function buclePreguntasKahoot() {
         fs.writeFileSync(`${SHOW_PATH}/secuencias/kahoot/pregunta_${letras[index]}.txt`, respuesta)
     })
     fs.writeFileSync(`${SHOW_PATH}/secuencias/kahoot/pregunta_respuesta.txt`, preguntaActual.solucion)
-    renderizarEncolarKahoot(kahootSecuencias.pregunta)
+    await renderizarEncolarKahoot(kahootSecuencias.pregunta)
 
     WEB_DATA.kahootInterval = setInterval(async () => {
         let secuenciaSonando = (await axios.get(URL_GET_PLAYING_STATUS)).data.step
-        if (secuenciaSonando === kahootSecuencias.cambio) {
-            clearInterval(WEB_DATA.kahootInterval)
-            WEB_DATA.kahootInterval = setInterval(async () => {
-                let secuenciaSonando = (await axios.get(URL_GET_PLAYING_STATUS)).data.step
+        console.log(now() + ' ' + `SecuenciaSonando: ${secuenciaSonando} WEB_DATA.kahootEstado ${WEB_DATA.kahootEstado}`)
+//        if (secuenciaSonando === kahootSecuencias.cambio) {
+//            clearInterval(WEB_DATA.kahootInterval)
+//            console.log(now() + ' ' + `Desde cambio: SecuenciaSonando: ${secuenciaSonando} WEB_DATA.kahootEstado ${WEB_DATA.kahootEstado}`)
+///            WEB_DATA.kahootInterval = setInterval(async () => {
+//                let secuenciaSonando = (await axios.get(URL_GET_PLAYING_STATUS)).data.step
                 if (secuenciaSonando === kahootSecuencias.pregunta) {
+                    WEB_DATA.kahootUndefined = 0
                     clearInterval(WEB_DATA.kahootInterval)
                     WEB_DATA.kahootEstado = 'waitingAnswers'
-                    console.log('Estado kahoot: ' + WEB_DATA.kahootEstado)
+                    console.log(now() + ' ' + 'Estado kahoot: ' + WEB_DATA.kahootEstado)
                     // Seteamos un Timeout de 10 segundos (tiempo para responder) para que renderize las puntuaciones y la siguiente pregunta
                     setTimeout(() => {
-                        console.log('Han pasado 10 segundos para responder y sale la solución')
                         WEB_DATA.kahootPreguntaIndex++
                         WEB_DATA.kahootJugadoresRespondido = []
                         buclePreguntasKahoot()
-                    }, 11 * 1000)
+                    }, 10 * 1000)
                 }
-            }, 500)
-        }
+                // Pongo esto porque si por algun motivo no se encuentra nada (se pasa la pregunta) el kahoot se termine
+                if (secuenciaSonando  === undefined) {
+                    WEB_DATA.kahootUndefined++
+                    if (WEB_DATA.kahootUndefined > 30) {
+                      clearInterval(WEB_DATA.kahootInterval)
+                      console.log(now() + ' ' + 'Acabamos kahoot por undefined en secuenciaSonando')
+                      WEB_DATA.kahootPreguntaIndex = kahootPreguntasMax   
+                      buclePreguntasKahoot()
+                    } 
+                }
+
+
+///            }, 500)
+//        }
     }, 500)
 }
 
 function finalizarKahoot() {
     reiniciarKahootVariables()
-    WEB_DATA.colaInterna = WEB_DATA.colaInterna.filter(elem =>  !elem.includes('kahoot')) // Eliminamos al jugador porque se ha desconectado
+    WEB_DATA.colaInterna = WEB_DATA.colaInterna.filter(elem =>  !elem.originalUrl.includes('kahoot')) // Eliminamos al jugador porque se ha desconectado
     WEB_DATA.cancionesCola = WEB_DATA.cancionesCola.filter(elem => !elem.includes('kahoot') )
     encolarHastaJuego()
 }
 
 async function renderizarEncolarKahoot(secuencia) {
     try {
-      console.log('renderizarEncolarKahoot: ' + secuencia + ' - Estado: ' + WEB_DATA.kahootEstado)
+      console.log(now() + ' ' + 'renderizarEncolarKahoot: ' + secuencia + ' - Estado: ' + WEB_DATA.kahootEstado)
       await renderizarCancion_async(`secuencias/kahoot/${secuencia}.fseq`)
     }
     catch (e) {
-        console.log(e)
+      console.log(e)
     }
     await encolarCancion(secuencia, PLAYLIST_KAHOOT)
 }
@@ -1110,7 +1147,7 @@ function startBackground() {
                 let action = URL_SET_BACKGROUND(PLAYLIST_ANIMACIONES)
                 axios.post(action)
                     .then(() => { })
-                    .catch(e => res.status(500).json({ response: 'No se han podido parar las animaciones: ' + e }))
+                    .catch(e => console.log(now() + ' ' + 'No se han podido poner las animaciones: ' + '\n ' + e))                    
             }
 
         })
@@ -1125,7 +1162,7 @@ function startAgradecimientos() {
     if (WEB_DATA.secuenciaSimon.length > 0) { return }
 
     // Pongo los agradecimientos con volumen 0 cuando estamos fuera de horario
-    setVolumenFueraDeHora(20)
+    setVolumenFueraDeHora(0)
     encolarCancion('Inicio Show', PLAYLIST_OTRAS)
     encolarCancion('Agradecimientos', PLAYLIST_OTRAS)
     encolarCancion('Mensaje del dia', PLAYLIST_OTRAS)
@@ -1135,6 +1172,12 @@ function startAgradecimientos() {
 
 // Temporizador para ver cancion sonando, y modificar colas
 async function procesaColas() {
+
+    if (WEB_DATA.canciones.length == 0) {
+        axios.get(URL_GET_PLAYLIST_STEPS)
+            .then(res => WEB_DATA.canciones = res.data.steps.map(step => step.name))
+            .catch(err => console.log(now() + ' ' + err))
+    }
 
     axios.get(URL_GET_QUEUED_STEPS)
         .then(resData => {
@@ -1149,7 +1192,7 @@ async function procesaColas() {
                         WEB_DATA.progreso = ~~(resData2.data.positionms / resData2.data.lengthms * 100)
                     }
                     WEB_DATA.sonando_real = WEB_DATA.sonando
-                    if (WEB_DATA.sonando.includes('simon_dice_')) {
+                    if (WEB_DATA.sonando.includes('simon_dice_') || WEB_DATA.sonando.includes('kahoot')) {
                         WEB_DATA.sonando = ''
                         WEB_DATA.progreso = 0
                     }
@@ -1177,13 +1220,13 @@ async function procesaColas() {
                 })
                 .catch(err => { console.log(now() + ' ' + err) })
         })
-        .catch(err => { })
+        .catch(err => { console.log(now() + ' ' + err)})
 
 }
 
 function encolarHastaJuego() {
     let reqEncolar
-    while (WEB_DATA.colaInterna.length > 0 && (WEB_DATA.colaInterna[0].body.cancion.includes('Simon dice') || WEB_DATA.colaInterna[0].body.cancion.includes('kahoot'))) {
+    while (WEB_DATA.colaInterna.length > 0 && !(WEB_DATA.colaInterna[0].originalUrl.includes('simon') || WEB_DATA.colaInterna[0].originalUrl.includes('kahoot'))) {
         reqEncolar = WEB_DATA.colaInterna.shift()
         encolarCancionDedicatoriaPost(reqEncolar)
     }
@@ -1225,18 +1268,31 @@ function renderizarCancion(cancion) {
 }
 
 async function renderizarCancion_async(cancion) {
-    let action1 = URL_XLIGTHS_COMMAND('openSequence' + '?force=False&seq=' + cancion)
-    console.log(now() + ' ' + action1)
-    await axios.get(action1)
-    let action2 = URL_XLIGTHS_COMMAND('renderAll')
-    console.log(now() + ' ' + action2 + ' ' + cancion)
-    await axios.get(action2)
-    let action3 = URL_XLIGTHS_COMMAND('saveSequence')
-    console.log(now() + ' ' + action3 + ' ' + cancion)
-    await axios.get(action3)
-    let action4 = URL_XLIGTHS_COMMAND('closeSequence')
-    console.log(now() + ' ' + action4 + ' ' + cancion)
-    await axios.get(action4)
+    var render = async () => {
+        let action1 = URL_XLIGTHS_COMMAND('openSequence' + '?force=False&seq=' + cancion)
+        console.log(now() + ' ' + action1)
+        await axios.get(action1)
+        let action2 = URL_XLIGTHS_COMMAND('renderAll')
+        console.log(now() + ' ' + action2 + ' ' + cancion)
+        await axios.get(action2)
+        let action3 = URL_XLIGTHS_COMMAND('saveSequence')
+        console.log(now() + ' ' + action3 + ' ' + cancion)
+        await axios.get(action3)
+        let action4 = URL_XLIGTHS_COMMAND('closeSequence')
+        console.log(now() + ' ' + action4 + ' ' + cancion)
+        await axios.get(action4)
+    }
+
+    try {
+        await render()
+    }
+    catch (e) {
+        console.log(e)
+        console.log(now() + ' REINTENTANDO renderizado ')
+        sleepSync(10000);
+        console.log(now() + ' REINTENTANDO renderizado - Fin de espera')
+        await render()
+    }
 }
 
 const renderSongsFromArray = songsNameArray => {
@@ -1381,11 +1437,15 @@ async function obtenerBTCdeCoinbase() {
     }
 }
 
+app.get('/mensaje', async (req, res) => {
+    let saveDirectory = `${SHOW_PATH}/secuencias/`
+    // Guardo el historico de canciones
+    let txt = saveDirectory + 'Mensaje del dia.txt'
+    res.json({mensaje: fs.readFileSync(txt, { encoding: 'utf-8' })})
+})
 
 app.listen(port, () => {
-    axios.get(URL_GET_PLAYLIST_STEPS)
-        .then(res => WEB_DATA.canciones = res.data.steps.map(step => step.name))
-        .catch(err => console.log(now() + ' ' + err))
+
     console.log(now() + ' ' + `Marin Falcon app STARTED and listening on http://${BASE_URL(port)}`)
     console.log(now() + ' ' + `Página de canciones: http://${BASE_URL()}/xScheduleWeb/index.html`)
 

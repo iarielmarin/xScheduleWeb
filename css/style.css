@@ -18,12 +18,12 @@ body{
 }
 
 .navbar-default {
-  background-color: #fff;
+  background-color: #000;
   border-color: rgba(0, 0, 0, .5);
   position: fixed;
   z-index: 5;
 }
-
+}
 .navbar-default .navbar-brand {
   color: #ecf0f1;
 }
@@ -95,7 +95,7 @@ height: 95vh;
 .notSoBigButtons{
    position: relative;
    width: 24%;
-   /*min-width: 165px;*/
+  transform: translateY(calc(-70% - 28px));
    min-height: 150px;
    margin-right: 3px;
    margin-bottom: 3px;
@@ -112,7 +112,7 @@ height: 95vh;
 
  .bigButtons{
    position: relative;
-   width: 49%;
+  .novedad-card .badge-novedad{font-size:0.8rem; padding:3px 8px; transform: translateY(calc(-50% - 20px)); min-height:18px}
    /*min-width: 165px;*/
    height: 0;
    padding-bottom: 26%;
@@ -313,3 +313,32 @@ table-layout: fixed;
     background-color: #b09a64;
 }
 
+/* Badge para novedades (Trivial Navideño) */
+.novedad-card{
+  position: relative;
+  text-align: left;
+}
+
+.novedad-card .badge-novedad{
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(calc(-50% - 18px));
+  background: #ff1a1a;
+  color: #ffffff;
+  font-size: 1.0rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  min-height: 22px;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+  line-height: 1;
+  white-space: nowrap;
+  display: inline-block;
+  z-index: 3;
+  text-align: center;
+}
+
+@media (max-width: 480px){
+  .novedad-card .badge-novedad{font-size:0.8rem; padding:3px 8px; transform: translateY(calc(-50% - 8px)); min-height:18px}
+}

@@ -1,5 +1,5 @@
-
 const URL_CANCIONES = `http://${BASE_URL('3000')}/canciones`
+const URL_MENSAJE = `http://${BASE_URL('3000')}/mensaje`
 const URL_TEST_MODE_ON = `http://${BASE_URL('3000')}/test_mode_on`
 const URL_TEST_MODE_OFF = `http://${BASE_URL('3000')}/test_mode_off`
 const URL_STOP_ALL = `http://${BASE_URL('3000')}/stop_all`
@@ -176,6 +176,15 @@ const onSeleccionable = selecionable => {
                 var dedicatoria = prompt(texto)
                 if (selecionable.textContent == 'Cumpleaños Feliz' && dedicatoria == '')
                     return alert("No podemos cantar el Cumpelaños Feliz sin saber a quien")
+
+                if (selecionable.textContent == 'Mensaje del dia' && dedicatoria == "131313") {
+                    fetch(URL_MENSAJE)
+                    .then(response => response.json())
+                    .then(data => {
+                        alert(data.mensaje)
+                    })
+                    return
+                }
 
                 if (dedicatoria != undefined) {
                     if (checkPalabrotas(dedicatoria) == true) {

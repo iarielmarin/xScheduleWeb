@@ -1,11 +1,16 @@
-  <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="viewport" content="width=device-width, user-scalable=no">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  
+  <link href="css/bootstrap.min.css" rel="stylesheet">
+  <link href="css/style.css" rel="stylesheet">
+  
   <link rel="stylesheet" href="assets/css/main.css">
+  <link rel="stylesheet" href="assets/css/fondo.css">
   <style>
     html,
     body {
@@ -24,11 +29,8 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      background-color: #f0f0f0;
       height: 100%;
 
-      background-image: url('./assets/img/fondo.jpg');
-      background-repeat: no-repeat repeat-y;
       background-size: 100%;
 
       overflow: hidden;
@@ -98,6 +100,16 @@
       margin-bottom: 0; /* Eliminado margen inferior */
       height:0;
     }
+    #msg{
+      grid-column: span 2;
+      text-align: center;
+      font-size: 2vh;
+      color: rgb(255, 255, 0);
+      text-shadow: 2px 0 black, -2px 0 black, 0 2px black, 0 -2px black,
+        1px 1px black, -1px -1px black, 1px -1px black, -1px 1px black;
+      margin-bottom: 0; /* Eliminado margen inferior */
+      height:0;
+    }
     #jugadoresLista {
             font-family: Arial, sans-serif;
             margin: 20px;
@@ -109,26 +121,40 @@
             border: 1px solid #ccc;
             border-radius: 5px;
             color : '#000';
+            justify-content: center; /* Centra horizontalmente */
+            align-items: center; /* Centra verticalmente */
     }
     #colaCanciones {
       display : none;
     }
     .start-button {
-      background-color : rgb(0, 255, 0);
-      color: '#000'; 
-      padding: '10px';
-      border-radius: '5px';
-      margin-bottom: '10px'; 
+      background-color : rgb(76, 78, 76);
+      color: white; 
+      padding: 10px;
+      border-radius: 5px;
+      margin-bottom: 50px; 
+      margin-top: 50px; 
       width: 100%;   
-      padding: 5px;
     }
-
-
+    .start-button:visited,
+    .start-button:active,
+    .start-button:focus {
+      color: white; /* Asegura el texto blanco en todos los estados */
+    }
 
   </style>
 </head>
 
-<body id="body">
+<body id="body" style="background-image: url('http://micasasevedelejos.tudelanicos.com:31500/xScheduleWeb/assets/img/fondo.jpg'); 
+                         background-repeat: no-repeat; 
+                         background-size: cover; 
+                         background-position: center; 
+                         width: 100%; 
+                         height: 100vh; 
+                         margin: 0; 
+                         padding: 0;">
+</body>
+<img>
   <h3 id="msg">Invite o espere otros jugadores</h3>
   <div id="cola-canciones-cont">
     <div id="colaCanciones">
@@ -158,9 +184,9 @@
     <button class="button azul" id="kahoot_azul" onclick="seleccionarRespuesta(this)">Respuesta 4</button>
   </div>
   <div id="jugadoresLista">
-    <h2>Jugadores Actuales</h2>
+    <button class="start-button" id="start-button" onclick="postIniciaPartida()">INICIAR PARTIDA</button>
+    <h2>Jugadores</h2>
     <div id="jugadores"></div>
-    <button class="start-button" id="start-button" onclick="getIniciaPartida()">INICIAR PARTIDA</button>
   </div>
   <script src="assets/js/baseUrl.js"></script>
   <script src="assets/js/kahoot.js"></script>

@@ -8,7 +8,7 @@ const $recordAciertos = document.getElementById('record-aciertos')
 const $recordJugador = document.getElementById('record-jugador')
 const $body = document.getElementById('body')
 const URL_KAHOOT_ESTADO_GET = (jugador) => `http://${BASE_URL('3000')}/kahoot?jugador=${jugador}`
-const URL_KAHOOT_INICIAR_PARTIDA_GET = `http://${BASE_URL('3000')}/kahoot/inicio`
+const URL_KAHOOT_INICIAR_PARTIDA_GET =  `http://${BASE_URL('3000')}/kahoot/inicio`
 const URL_KAHOOT_NUEVO_JUGADOR_POST = `http://${BASE_URL('3000')}/kahoot/nuevo-jugador`
 const URL_KAHOOT_POST = `http://${BASE_URL('3000')}/kahoot`
 
@@ -17,10 +17,12 @@ KAHOOT_DATA.status = ''
 KAHOOT_DATA.hanRespondido = []
 KAHOOT_DATA.pregunta = 'Pregunta'
 KAHOOT_DATA.respuestas = ['Opción 1','Opción 2', 'Opción 3', 'Opción 4']
+let partidaIniciada = false
 
 
-
+KAHOOT_DATA.jugador = ``
 KAHOOT_DATA.jugador = prompt('Bienvenido al Juego de preguntas navideño, por favor, introduce tu nombre:')
+KAHOOT_DATA.jugador = KAHOOT_DATA.jugador.trim().toUpperCase(); // Convierte a mayúsculas 
 if (!KAHOOT_DATA.jugador || KAHOOT_DATA.jugador.trim() === '') { location.href = 'index.html'; }
 else {
     desactivarBotones(true)
@@ -37,10 +39,6 @@ else {
             KAHOOT_DATA.hanRespondido = hanRespondido // array de los jugadores que ya han respondido, para evitar dobles respuestas    
             KAHOOT_DATA.jugadores = jugadores // array de los jugadores y colores    
         }
-        if (KAHOOT_DATA.status === 'quit') {
-            location.href = 'index.html'
-            return
-        }
 
         if (KAHOOT_DATA.status === 'running' || KAHOOT_DATA.hanRespondido.includes(KAHOOT_DATA.jugador)) {
             $msg.innerHTML = "ATENTO"
@@ -51,13 +49,18 @@ else {
         } else {$start_button.removeAttribute("style")}
 
         if (KAHOOT_DATA.status === 'queue') {
-            $msg.innerHTML = "Espere a que acaben las canciones"
+            $msg.innerHTML = "ESPERE A QUE ACABEN LAS CANCIONES"
         }
 
 
         if (KAHOOT_DATA.status == 'waitingAnswers' && !KAHOOT_DATA.hanRespondido.includes(KAHOOT_DATA.jugador)) {
             activarBotones()
         } else { desactivarBotones(false) }
+
+        if (KAHOOT_DATA.status === 'quit') {
+            location.href = 'index.html'
+            return
+        }
 
         // Siempre actualizo la pregunta y las respuestas
         document.getElementById('kahoot_pregunta').textContent = KAHOOT_DATA.pregunta;
@@ -82,33 +85,39 @@ else {
                 // Contenedor para los jugadores
                 const jugadoresContainer = document.getElementById('jugadores');
                 jugadoresContainer.innerHTML = '';
-// Colores disponibles
-const coloresHex = {
-    azul: '#0000FF',
-    amarillo: '#FFFF00',
-    blanco: '#FFFFFF',
-    magenta: '#FF00FF',
-    cian: '#00FFFF',
-    naranja: '#FFA500'
-};
+        // Colores disponibles
+        const coloresHex = {
+            azul: '#0000FF',
+            amarillo: '#FFFF00',
+            blanco: '#FFFFFF',
+            magenta: '#FF00FF',
+            cian: '#00FFFF',
+            naranja: '#FFA500'
+        };
 
-// Mostrar cada jugador con su nombre y color
-KAHOOT_DATA.jugadores.forEach(jugador => {
-    const jugadorDiv = document.createElement('div');
-    jugadorDiv.className = 'jugador';
-    // Obtener el color correspondiente en formato HEX
-    const colorHex = coloresHex[jugador.color] || '#000000'; // Por defecto negro si no coincide
+        // Mostrar cada jugador con su nombre y color
+        KAHOOT_DATA.jugadores.forEach(jugador => {
+            const jugadorDiv = document.createElement('div');
+            jugadorDiv.className = 'jugador';
+            // Obtener el color correspondiente en formato HEX
+            const colorHex = coloresHex[jugador.color] || '#000000'; // Por defecto negro si no coincide
 
-    jugadorDiv.style.backgroundColor = colorHex;
-    jugadorDiv.style.color = '#000'; // Asegurar que el texto sea legible en colores oscuros
-    jugadorDiv.style.padding = '10px';
-    jugadorDiv.style.borderRadius = '5px';
-    jugadorDiv.style.marginBottom = '10px';
-    jugadorDiv.textContent = `${jugador.nombre}`;
-    jugadoresContainer.appendChild(jugadorDiv);
-});
+            jugadorDiv.style.backgroundColor = colorHex;
+            if (jugador.color == 'azul') {
+                jugadorDiv.style.color = '#fff'; // Asegurar que el texto sea legible en colores oscuros
+            } else {
+                jugadorDiv.style.color = '#000'; // Asegurar que el texto sea legible en colores claros
+            }
+            jugadorDiv.style.padding = '10px';
+            jugadorDiv.style.borderRadius = '5px';
+            jugadorDiv.style.marginBottom = '10px';
+            jugadorDiv.style.justifyContent = 'center';
+            jugadorDiv.style.alignItems = 'center';
+            jugadorDiv.textContent = `${jugador.nombre} - ${jugador.puntuacion}`;
+            jugadoresContainer.appendChild(jugadorDiv);
+        });
 
-    }, 500)
+            }, 500)
 }
  
 
@@ -128,19 +137,45 @@ async function getEstado() {
 }
 
 async function getIniciaPartida() {
-    try {
-        var res = await fetch(URL_KAHOOT_INICIAR_PARTIDA_GET)
-        var data = await res.json()
+    if (!partidaIniciada) { 
+        partidaIniciada = true
+        try {
+            var res = await fetch(URL_KAHOOT_INICIAR_PARTIDA_GET)
+            var data = await res.json()
 
-        if (data.error) {
-            console.error(data.error)
+            if (data.error) {
+                console.error(data.error)
+            }
+
+            return data 
+        } catch (e) {
+            console.log(e)
+            return new Promise()
         }
-
-        return data 
-    } catch (e) {
-        console.log(e)
-        return new Promise()
     }
+}
+
+function postIniciaPartida() {
+    var url = URL_KAHOOT_INICIAR_PARTIDA_GET,
+    params = {
+        method: 'POST',
+        mode: 'cors',
+        body: JSON.stringify({
+            jugador: KAHOOT_DATA.jugador
+        }),
+        headers: { 'Content-Type': 'application/json' },
+    }
+
+    var request = new Request(url, params)
+
+    fetch(request)
+        .then(data => data.json()
+            .then(data => {
+                if (data.error) {
+                    console.error(data.error)
+                }
+            }))
+        .catch(err => console.log(err))
 }
 
 function postNuevoJugador() {

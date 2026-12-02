@@ -1,0 +1,7 @@
+body {
+    background-image: url('../img/fondo.jpg');
+    background-repeat: no-repeat repeat-y;
+    font-family: 'Verdana';
+    backdrop-filter: blur(3px);
+    background-color: green;
+}

@@ -123,7 +123,238 @@ const PREGUNTAS = [
         pregunta: "¿QUÉ MARATÓN DE PELÍCULAS ES POPULAR DURANTE LA NAVIDAD?",
         respuestas: ["HARRY POTTER", "STAR WARS", "SOLO EN CASA", "EL SEÑOR DE LOS ANILLOS"],
         solucion: "SOLO EN CASA"
-    }
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL DULCE NAVIDEÑO ITALIANO ESPONJOSO?",
+        respuestas: ["PANETTONE", "TURRÓN", "MAZAPÁN", "POLVORÓN"],
+        solucion: "PANETTONE"
+    },
+    {
+        pregunta: "¿QUÉ TRAEN LOS REYES CUANDO TE PORTAS MAL?",
+        respuestas: ["CARBÓN", "AZÚCAR", "PIZARRA", "HUMO"],
+        solucion: "CARBÓN"
+    },
+    {
+        pregunta: "¿NOMBRE DEL TRINEO DE PAPÁ NOEL EN INGLÉS?",
+        respuestas: ["SLEIGH", "CAR", "SLED", "WAGON"],
+        solucion: "SLEIGH"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL PERSONAJE CATALÁN QUE 'CAGA' REGALOS?",
+        respuestas: ["TIÓ", "NINOT", "MENA", "ONCLE"],
+        solucion: "TIÓ"
+    },
+    {
+        pregunta: "¿EN QUÉ CIUDAD SE CELEBRA LA DANZA DE LOS PASTORES 'ZAMBOMBÁ'?",
+        respuestas: ["JEREZ", "SEVILLA", "MÁLAGA", "CÁDIZ"],
+        solucion: "JEREZ"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA LA FAMOSA BEBIDA DE HUEVO NAVIDEÑA EN EE.UU.?",
+        respuestas: ["EGGNOG", "PUNCH", "TODDY", "MULLED"],
+        solucion: "EGGNOG"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL DÍA QUE MARCA EL FIN DE LA NAVIDAD EN ESPAÑA?",
+        respuestas: ["REYES", "PASCUA", "AVELLA", "OCTAVA"],
+        solucion: "REYES"
+    },
+    {
+        pregunta: "¿NOMBRE DEL PERSONAJE QUE ROBA LA NAVIDAD?",
+        respuestas: ["GRINCH", "YETI", "SCROOGE", "HOBBIT"],
+        solucion: "GRINCH"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL PASTEL ALEMÁN DE FRUTA NAVIDEÑO?",
+        respuestas: ["STOLLEN", "STRUDEL", "KUCHEN", "TORTE"],
+        solucion: "STOLLEN"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL DÍA DESPUÉS DE NAVIDAD EN INGLATERRA?",
+        respuestas: ["BOXING", "GIVING", "SANTA", "WINTER"],
+        solucion: "BOXING"
+    },
+    {
+        pregunta: "¿QUÉ FIGURA NAVIDEÑA SE ASOCIA A LA BUENA SUERTE EN ALEMANIA?",
+        respuestas: ["CERDO", "ELFO", "GANSO", "RATÓN"],
+        solucion: "CERDO"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA LA CABRA NAVIDEÑA DE SUECIA?",
+        respuestas: ["YULE", "GOAT", "GÄVLE", "CABRA"],
+        solucion: "GÄVLE"
+    },
+    {
+        pregunta: "COMPLETA: ....... VERDE CIRCULAR DE ADVIENTO?",
+        respuestas: ["CORONA", "GUIRNALDA", "ADVIENTO", "ARO"],
+        solucion: "CORONA"
+    },
+    {
+        pregunta: "¿NOMBRE DE LA ÉPOCA PREVIA A NAVIDAD EN CRISTIANISMO?",
+        respuestas: ["ADVIENTO", "CUARESMA", "PASCUA", "TIEMPO"],
+        solucion: "ADVIENTO"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL MERCADO NAVIDEÑO FAMOSO EN ALEMANIA?",
+        respuestas: ["WEIHNACHT", "MÄRKT", "NOEL", "TIANGUI"],
+        solucion: "WEIHNACHT"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL DÍA QUE SE DESMONTAN ADORNOS EN MUCHOS PAÍSES?",
+        respuestas: ["EPIFANÍA", "REYES", "COSTUMBRE", "TRADICIÓN"],
+        solucion: "EPIFANÍA"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL MUÑECO DECORATIVO DEL INVIERNO?",
+        respuestas: ["MUÑECO", "NIEVE", "SNOWMAN", "FROST"],
+        solucion: "NIEVE"
+    },
+    {
+        pregunta: "¿NOMBRE DEL PERSONAJE QUE ACOMPAÑA A SAN NICOLÁS EN CENTROEUROPA?",
+        respuestas: ["KRAMPUS", "ELFO", "BANSHEE", "NYX"],
+        solucion: "KRAMPUS"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL CANTAR NAVIDEÑO POPULAR?",
+        respuestas: ["VILLANCICO", "CANCIÓN", "BALADA", "HIMNO"],
+        solucion: "VILLANCICO"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL PUEBLO DONDE SEGÚN LA TRADICIÓN NACE JESÚS?",
+        respuestas: ["BELÉN", "NAZARET", "GÁLILEA", "JERUSALÉN"],
+        solucion: "BELÉN"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA LA FIGURA DEL PORTADOR DE REGALOS EN FRANCIA?",
+        respuestas: ["NOËL", "PÈRE", "SAINT", "CLAUS"],
+        solucion: "NOËL"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA LA FIGURA GALLEGA QUE TRAE REGALOS?",
+        respuestas: ["APALPADOR", "MEIGA", "TRASTO", "LAR"],
+        solucion: "APALPADOR"
+    },
+    {
+        pregunta: "¿NOMBRE DE LA FLOR ROJA TÍPICA DE NAVIDAD?",
+        respuestas: ["POINSETTIA", "ROSA", "AZALEA", "DALIA"],
+        solucion: "POINSETTIA"
+    },
+    {
+        pregunta: "¿QUÉ ANIMAL APARECE JUNTO AL NIÑO EN EL BELÉN?",
+        respuestas: ["BUEY", "CABRA", "PERRO", "LORO"],
+        solucion: "BUEY"
+    },
+    {
+        pregunta: "¿QUÉ DA EL REY EN ESPAÑA POR NAVIDAD?",
+        respuestas: ["DISCURSO", "MENSAJE", "NAVIDAD", "PENA"],
+        solucion: "MENSAJE"
+    },
+    {
+        pregunta: "¿QUÉ DÍA QUE SE SORTEA EL GORDO?",
+        respuestas: ["22", "24", "25", "31"],
+        solucion: "22"
+    },
+    {
+        pregunta: "¿NOMBRE DEL RENO DE LA NARIZ ROJA?",
+        respuestas: ["RUDOLPH", "COMET", "BLITZEN", "CUPID"],
+        solucion: "RUDOLPH"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL DÍA DE DESPEDIDA DEL AÑO?",
+        respuestas: ["NOCHEVIEJA", "NOCHEBUENA", "FIN", "AÑO"],
+        solucion: "NOCHEVIEJA"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL PAN DULCE ALEMÁN DE ADVIENTO?",
+        respuestas: ["LEBKUCHEN", "PANETTONE", "BAUMKUCHEN", "STRUDEL"],
+        solucion: "LEBKUCHEN"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL DÍA EN QUE SE ENCIENDE EL ÁRBOL EN CASA?",
+        respuestas: ["ADVIENTO", "PUENTE", "INMACULADA", "DOMINGO"],
+        solucion: "PUENTE"
+    },
+    {
+        pregunta: "¿NOMBRE DEL REY MAGO NEGRO?",
+        respuestas: ["BALTASAR", "MELCHOR", "GASPAR", "HERODES"],
+        solucion: "BALTASAR"
+    },
+    {
+        pregunta: "¿NOMBRE DEL REY MAGO QUÉ LLEVA ORO?",
+        respuestas: ["MELCHOR", "GASPAR", "BALTASAR", "NABU"],
+        solucion: "MELCHOR"
+    },
+    {
+        pregunta: "¿NOMBRE DEL REY MAGO QUE LLEVA INCIENSO?",
+        respuestas: ["GASPAR", "MELCHOR", "BALTASAR", "HORUS"],
+        solucion: "GASPAR"
+    },
+    {
+        pregunta: "¿NOMBRE DEL REY MAGO QUE LLEVA MIRRA?",
+        respuestas: ["GASPAR", "MELCHOR", "BALTASAR", "HORUS"],
+        solucion: "BALTASAR"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL DULCE DE ALMENDRA TÍPICO?",
+        respuestas: ["TURRÓN", "PAN", "BOLLO", "NEULA"],
+        solucion: "TURRÓN"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL DÍA QUE SE CELEBRA LA SAGRADA FAMILIA?",
+        respuestas: ["DOMINGO", "NAVIDAD", "EPIFANÍA", "PASCUA"],
+        solucion: "DOMINGO"
+    },
+    {
+        pregunta: "¿QUÉ OBJETO SE CUELGA EN LA CHIMENEA PARA REGALOS?",
+        respuestas: ["CALCETÍN", "ZAPATO", "BOLSA", "GUIRNALDA"],
+        solucion: "CALCETÍN"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA LA FIGURA TRAVIESA DEL BELÉN CATALÁN?",
+        respuestas: ["CAGANER", "TIÓ", "PASTOR", "MENA"],
+        solucion: "CAGANER"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL POSTRE DE REYES REDONDO?",
+        respuestas: ["ROSCÓN", "TARTA", "GALET", "DONUT"],
+        solucion: "ROSCÓN"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL DÍA QUE SE TOMA CALDO POR TRADICIÓN EN CATALUÑA?",
+        respuestas: ["SANESTEVE", "NADAL", "GALLES", "EPIFANIA"],
+        solucion: "SANESTEVE"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL EVENTO NOCTURNO DE REYES CON CARROZAS?",
+        respuestas: ["CABALGATA", "PROCESIÓN", "DESFILE", "RUEDA"],
+        solucion: "CABALGATA"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA LA FIGURA DE LOS AYUDANTES DE PAPÁ NOEL?",
+        respuestas: ["ELFOS", "GNOMOS", "DUENDES", "NISSES"],
+        solucion: "ELFOS"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA LA HOJA DEL SIMBÓLICO BESO BAJO UNA RAMA?",
+        respuestas: ["MUÉRDAGO", "LAUREL", "PALMITO", "ABETO"],
+        solucion: "MUÉRDAGO"
+    },
+    {
+        pregunta: "¿NOMBRE DE LA CIUDAD FAMOSA POR SU BELÉN VIVIENTE?",
+        respuestas: ["BECERRIL", "YECLA", "ARCHENA", "ARACENA"],
+        solucion: "YECLA"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA EL POSTRE BLANCO DE ALMENDRA Y AZÚCAR?",
+        respuestas: ["MAZAPÁN", "TURRÓN", "NEVADO", "POLVO"],
+        solucion: "MAZAPÁN"
+    },
+    {
+        pregunta: "¿CÓMO SE LLAMA LA FAMOSA MISA DE NOCHEBUENA?",
+        respuestas: ["GALLO", "NOEL", "PAZ", "NATAL"],
+        solucion: "GALLO"
+    }    
+
 ];
 
 function obtenerPreguntasAleatorias(numeroPreguntas) {
@@ -146,7 +377,7 @@ function obtenerPreguntasAleatorias(numeroPreguntas) {
         preguntasDisponibles.splice(indiceAleatorio, 1); // Eliminar la pregunta seleccionada
     }
 
-    console.log({preguntasSeleccionadas})
+    // console.log({preguntasSeleccionadas})
     return preguntasSeleccionadas;
 }
 
