@@ -25,6 +25,9 @@ Lecciones medidas al probar la v10 en Canon Rock (no las deshagas):
 - **Cama de fondo bajo las escenas de pulsos sueltos** (rayos, fuegos, espejo, ola, galaxia, escalera, candy): sin ella la casa quedaba casi a oscuras en lo más fuerte y la correlación brillo/volumen caía a 0,18. Con ella, 0,32.
 - Partes tranquilas (velas, nieve, galaxia) tenues: brillo de 30 a 45 como mucho.
 
+- **Bloques de 4 frases**: una sección media/alta de más de 4 frases (16 compases) se parte en bloques. Cada bloque estrena paleta y abre con la escena firma; la transición es una persecución de medio compás por arcos y tejado con el color nuevo y un golpe en la MegaStar. Antes, Jingle Bells pasaba 1:50 con los mismos 2 colores.
+- **Rayos con destello**: Lightning dibuja el rayo poco a poco (la luz llegaba 50-100 ms tarde). Ahora hay un destello blanco corto en la matriz EN el golpe y el rayo se dibuja después. Con esto, Jingle Bells pasó del 9 % al 3 % de destellos tarde.
+
 Escenas nuevas en v10: `ola`, `escalera` (cada tiempo enciende un escalón y el compás siguiente va al revés), `espejo` (simétrica desde el centro), `galaxia` (Galaxy/Fan + Ripple + Garlands), `candy` (franjas Marquee que cambian de sentido), `fuegos` (Fireworks con destello en el golpe) y `rayos` (Lightning, Shockwave y Strobe).
 
 ## Sincronía (lo más importante)

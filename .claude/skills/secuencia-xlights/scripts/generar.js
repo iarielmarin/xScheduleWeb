@@ -179,7 +179,11 @@ frases.forEach((f, k) => {
 });
 // Secciones = frases consecutivas del mismo nivel; cada seccion tiene su paleta fija
 const secciones = [];
-frases.forEach(f => { const ult = secciones[secciones.length - 1]; if (ult && ult.nivel === f.nivel) ult.frases.push(f); else secciones.push({ nivel: f.nivel, frases: [f] }); });
+// v10: una seccion media/alta de mas de 4 frases se parte en bloques de 4 (16 compases, lo tipico de estrofa/estribillo):
+// cada bloque estrena paleta y vuelve a abrir con la escena firma (antes Jingle Bells eran 1:50 con los mismos 2 colores)
+frases.forEach(f => { const ult = secciones[secciones.length - 1];
+  if (ult && ult.nivel === f.nivel && !(['media', 'alta'].includes(f.nivel) && ult.frases.length >= 4)) ult.frases.push(f);
+  else secciones.push({ nivel: f.nivel, frases: [f], bloque: !!(ult && ult.nivel === f.nivel) }); });
 const PAL_NIVEL = CFG.paletas || Object.fromEntries(Object.entries(FAMILIAS[P.familia]).map(([k, v]) => [k, baraja(v)]));
 const usados = { media: 0, alta: 0 };
 secciones.forEach((sec, n) => {
@@ -455,9 +459,11 @@ const ESC = {
     suenan(gs).forEach(g => {
       if (g.nivel === 'fuerte') {
         add('Matrix', 'Lightning', 'E_SLIDER_Number_Bolts=3,E_SLIDER_Number_Segments=6,E_CHOICE_Lightning_Direction=Down,E_SLIDER_Lightning_TopX=0,E_SLIDER_Lightning_TopY=0,E_SLIDER_Lightning_BOTX=0,E_SLIDER_Lightning_BOTY=0', [W, a], g.t, g.t + g.len, 100);
+        // Lightning dibuja el rayo poco a poco (la luz llegaba 50-100 ms tarde): destello corto EN el golpe y el rayo despues, como un relampago
+        pulso('Matrix', g.t, Math.min(g.len, beatLen * 0.25), W, 100);
         onda('Megatree', g.t, g.t + g.len, g.p % 2 ? b : a, g.br);
         pulso('Arcos', g.t, g.len * 0.6, W, g.br); pulso('MegaStar', g.t, g.len, W, g.br);
-        add('Snows', 'Strobe', 'E_SLIDER_Strobe_Duration=10,E_SLIDER_Strobe_Type=1,E_SLIDER_Number_Strobes=3', [W], g.t, g.t + g.len, 90);
+        pulso('Snows', g.t, beatLen * 0.2, W, 90);
       } else { const L = (lado++) % 2; ['Minitrees', 'Bolas'].forEach(x => pulso(x + (L ? 'Entrada' : 'Jardin'), g.t, g.len, L ? b : a, g.br)); }
     });
     contras(gs).forEach((c, n) => chase('Cornisa', c.t, c.t + c.len * 2, [W], n % 2 ? 'Left-Right' : 'Right-Left', 1, c.br));
@@ -484,7 +490,7 @@ function tranquila(f, k, gs, nivel) {
   if (caida) {
     ponerFondo(f.s, f.e, f.P, br0, ['Matrix', 'Megatree', 'Minitrees'], f.primera ? 1.5 : 0, 0.4);
     if (P.caida === 'nieve') { add('Matrix', 'Snowflakes', `E_SLIDER_Snowflakes_Count=30,E_SLIDER_Snowflakes_Speed=${Math.round(5 * P.vel)},E_SLIDER_Snowflakes_Type=2,T_TEXTCTRL_Fadein=0.8`, [W, AZ], f.s, f.e, 65); add('Megatree', 'Snowflakes', 'E_SLIDER_Snowflakes_Count=20,E_SLIDER_Snowflakes_Speed=4,E_SLIDER_Snowflakes_Type=1', [W, f.P[0]], f.s, f.e, 50); }
-    else if (P.caida === 'rayo') { add('Megatree', 'Twinkle', 'E_SLIDER_Twinkle_Count=15,E_SLIDER_Twinkle_Steps=50', [f.P[0], f.P[1] || W], f.s, f.e, 35); gs.filter(g => g.p === 0 && g.s >= 0.3).forEach(g => add('Matrix', 'Lightning', 'E_SLIDER_Number_Bolts=2,E_SLIDER_Number_Segments=5,E_CHOICE_Lightning_Direction=Down', [W, AZ], g.t, g.t + beatLen, 85)); }
+    else if (P.caida === 'rayo') { add('Megatree', 'Twinkle', 'E_SLIDER_Twinkle_Count=15,E_SLIDER_Twinkle_Steps=50', [f.P[0], f.P[1] || W], f.s, f.e, 35); gs.filter(g => g.p === 0 && g.s >= 0.3).forEach(g => { pulso('Matrix', g.t, beatLen * 0.25, W, 90); add('Matrix', 'Lightning', 'E_SLIDER_Number_Bolts=2,E_SLIDER_Number_Segments=5,E_CHOICE_Lightning_Direction=Down', [W, AZ], g.t, g.t + beatLen, 85); }); }
     else { add('Megatree', 'Twinkle', 'E_SLIDER_Twinkle_Count=15,E_SLIDER_Twinkle_Steps=50,T_TEXTCTRL_Fadein=1.0', [f.P[0], W], f.s, f.e, 40); add('Matrix', 'Meteors', 'E_SLIDER_Meteors_Count=8,E_SLIDER_Meteors_Length=25,E_CHOICE_Meteors_Effect=Down,E_SLIDER_Meteors_Speed=6,T_TEXTCTRL_Fadein=0.8', [W, AZ], f.s, f.e, 60); }
     gs.filter(g => g.p === 0).forEach(g => pulso('Snows', g.t, barLen, AZ, 70));
   } else if (modo === 'velas') { // calidez de velas: fuego bajo en la matriz, todo titilando, minitrees respirando por compas
@@ -543,6 +549,7 @@ frases.forEach((f, k) => {
 // ---- Transiciones entre secciones ----
 secciones.forEach((sec, n) => {
   if (n === 0) return;
+  if (sec.bloque) { const t0 = sec.s, c0 = sec.P[0]; chase('Arcos', t0 - barLen / 2, t0, [c0, W], (n % 2) ? 'Right-Left' : 'Left-Right', 2); chase('Tejado', t0 - barLen / 2, t0, [W, c0], (n % 2) ? 'Left-Right' : 'Right-Left', 2); pulso('MegaStar', t0, beatLen, c0); return; }
   const t = sec.s;
   // Subida: en el compas anterior a una parte fuerte, barridos cada medio golpe que se aceleran y brillo creciente
   if (sec.sube) {
