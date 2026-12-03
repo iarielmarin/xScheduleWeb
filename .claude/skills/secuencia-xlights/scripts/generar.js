@@ -722,9 +722,13 @@ function volcar(ruta) {
   if (iv > 0) volcar(process.argv[iv + 1]);
   if (process.argv.includes('--solo-stats') || iv > 0) return;
 
+  // Cronometro por fases (lo que tarda xLights en cada cosa)
+  const T = [], t00 = Date.now(); let tp = t00; const marca = n => { const t = Date.now(); T.push(`${n} ${((t - tp) / 1000).toFixed(1)} s`); tp = t; };
   const open = await xl({ cmd: 'getOpenSequence' }).catch(() => null);
   if (open && open.seq) await xl({ cmd: 'closeSequence', force: 'true', quiet: 'true' });
+  marca('cerrar anterior');
   await xl({ cmd: 'newSequence', force: 'true', mediaFile: MP3, frameMS: FR, view: 'All Models' });
+  marca('crear y cargar audio');
   let ok = 0;
   for (const ef of efectos) {
     let hecho = false;
@@ -734,21 +738,35 @@ function volcar(ruta) {
     }
   }
   console.log(`Anadidos ${ok}/${efectos.length}`);
+  marca(`anadir ${ok} efectos`);
   try { const m = fs.existsSync(MEMO) ? JSON.parse(fs.readFileSync(MEMO, 'utf8')) : {}; m[CLAVE] = { ...P, semilla: SEMILLA, fecha: new Date().toISOString().slice(0, 10) }; fs.writeFileSync(MEMO, JSON.stringify(m, null, 1)); } catch (e) { console.log('No se pudo guardar la personalidad:', e.message); }
   await xl({ cmd: 'saveSequence', seq: XSQ });
   await xl({ cmd: 'closeSequence', force: 'true', quiet: 'true' });
   meterPistas();
   await xl({ cmd: 'openSequence', seq: XSQ, force: 'true' });
-  // renderAll responde antes de que el render acabe: esperar y guardar hasta que el .fseq deje de cambiar
-  const FSEQ = XSQ.replace(/\.xsq$/i, '.fseq'), espera = ms => new Promise(r => setTimeout(r, ms));
+  marca('guardar, pistas de tiempo y reabrir');
+  // Render: antes se esperaban 30 s fijos + guardados cada 10 s (unos 55 s parados; xLights renderiza en ~5 s).
+  // Ahora: guardar cada 3 s hasta que el .fseq no cambie de tamano Y tenga luz en casi toda la cancion
+  // (detecta renders a medias, que tambien pueden quedarse "estables" con 1 MB).
+  const FSEQ = XSQ.replace(/.xsq$/i, '.fseq'), espera = ms => new Promise(r => setTimeout(r, ms));
+  const conLuz = () => { try { const F = require('./leer_fseq.js')(FSEQ), hasta = Math.min(F.frames, Math.floor((finIdx > 0 ? frases[finIdx].s : END) / F.step)); let n = 0, si = 0;
+    for (let k = 1; k <= 40; k++) { const fr = F.frame(Math.floor(hasta * (0.03 + 0.94 * k / 41))); n++; for (let i = 0; i < fr.length; i += 7) if (fr[i]) { si++; break; } } return si / n; } catch { return 0; } };
   await xl({ cmd: 'renderAll', highdef: 'false' });
-  let prev = -1;
-  for (let r = 0; r < 12; r++) {
-    await espera(r === 0 ? 30000 : 10000);
+  marca('renderAll');
+  let prev = -1, ok2 = false;
+  for (let r = 0; r < 40 && !ok2; r++) {
+    await espera(3000);
     await xl({ cmd: 'saveSequence', seq: XSQ });
-    const tam = fs.existsSync(FSEQ) ? fs.statSync(FSEQ).size : 0;
-    console.log(`fseq tras guardar: ${(tam / 1e6).toFixed(1)} MB`);
-    if (tam > 1e6 && tam === prev) break;
+    const tam = fs.existsSync(FSEQ) ? fs.statSync(FSEQ).size : 0, luz = tam > 1e5 ? conLuz() : 0;
+    // un render completo comprimido ocupa ~4 % de frames x canales; uno a medias ~0.2 % (medido)
+    let crudo = 0; try { const F = require('./leer_fseq.js')(FSEQ); crudo = F.frames * F.chans; } catch { }
+    const pct = crudo ? 100 * tam / crudo : 0;
+    console.log(`fseq tras guardar: ${(tam / 1e6).toFixed(1)} MB (${pct.toFixed(1)} % del crudo), luz en ${Math.round(luz * 100)} % de la cancion`);
+    ok2 = tam > 1e6 && tam === prev && luz >= 0.9 && pct >= 1;
+    if (r === 10 && !ok2) { console.log('Render incompleto: renderAll otra vez'); await xl({ cmd: 'renderAll', highdef: 'false' }); }
     prev = tam;
   }
+  marca('guardar y comprobar render');
+  if (!ok2) console.log('AVISO: el render no se ha podido confirmar completo; abre la secuencia en xLights y renderiza a mano.');
+  console.log(`Tiempos xLights: ${T.join(' | ')} | TOTAL ${((Date.now() - t00) / 1000).toFixed(1)} s`);
 })().catch(e => { console.error('ERROR:', e.message); process.exit(1); });
