@@ -12,7 +12,7 @@ Todos los scripts están en `scripts/` (dentro de la carpeta de esta skill) y se
 ## Reglas que no se negocian
 
 - **No reproducir.** Al terminar no dejes nada sonando en xSchedule. Si hace falta añadir la secuencia a una playlist, añádela pero no la lances; si algo se pone a sonar, páralo (`Stop all now` en la API de xSchedule, puerto 31500).
-- **Copia de seguridad** antes de sobrescribir un `.xsq`/`.fseq` existente (por ejemplo `nombre.xsq.bak-AAAAMMDD-HHMM`).
+- **Copia de seguridad** antes de sobrescribir un `.xsq`/`.fseq` existente (por ejemplo `nombre.xsq.bak-AAAAMMDD-HHMM`). **Cópialo, no lo muevas**: si xLights tiene esa secuencia abierta y el archivo desaparece, su protección ShowFileGuard bloquea el guardado por automatización ("Sequence not saved, see the log").
 - Las secuencias se guardan **dentro de la carpeta del show** (xLights rechaza guardar fuera).
 - No uses el comando `help` de la API: se queda colgado.
 
@@ -44,7 +44,11 @@ node scripts/generar.js "<cancion.mp3>" "<show>/secuencias/<Nombre>.xsq" analisi
 ```
 Primero con `--solo-stats` (no toca xLights): revisa secciones, escenas por frase, recuento por elemento y roles omitidos. Comprueba que los dos lados (Jardin/Entrada) tienen cantidades parecidas. Luego sin `--solo-stats` para crearla de verdad (abre/crea la secuencia en xLights, añade los efectos, mete pistas de tiempo y renderiza). Tarda varios minutos por los miles de llamadas: lánzalo en segundo plano y avisa al usuario de que no está colgado.
 
-Cómo decide los efectos (para explicarlo o para ajustar el script): ver `references/estilo.md`.
+**Cada canción sale distinta (v10)**: el generador sortea una *personalidad* por canción (paleta, repertorio y escena firma, forma del golpe, parte tranquila, subidas, caídas, acentos, fondos, final) y la imprime. Cuéntasela al usuario. Si quiere otra versión de la misma canción, usa `--semilla <algo>`. Las personalidades del show se guardan en `<show>/secuencia_personalidades.json` para no repetir lo que ya usan otras canciones. Nunca vuelvas a un patrón fijo igual para todas: al usuario no le gusta.
+
+Cómo decide los efectos (para explicarlo o para ajustar el script): ver `references/estilo.md`. Lo aprendido de las secuencias hechas a mano del usuario (y en qué se diferencia la skill, con números) está en `references/aprendido_secuencias.md`: léelo antes de cambiar el estilo.
+
+Para comprobar el estilo sin xLights: añade `--volcar prueba.xsq` (escribe un .xsq mínimo con los efectos y no toca xLights) y mídelo con `cruzar_con_audio.js` (ver Herramientas extra).
 
 ### 4. Verificar la sincronía (obligatorio)
 ```
@@ -65,6 +69,9 @@ Edita `generar.js` (o una copia junto al análisis), no metas efectos a mano por
 - Bueno: mezcla de efectos de toda la casa y de pocos elementos (también dentro de una misma frase), grupos y efectos propios de barrido de la matriz (Bars/Curtain/Wave sobre el grupo), velocidades atadas al tempo, colores por sección, transiciones (fundidos, compás de subida, golpe de toda la casa justo en el primer tiempo), los golpes fuertes grandes y los flojos en silencio, ambos lados en los fuertes y alternando en los medios.
 
 ## Herramientas extra
-- `scripts/estudiar_xsq.js <archivo.xsq>`: estadísticas de cómo está hecha una secuencia ajena (tipos de efecto, duraciones, simultaneidad, pistas de tiempo). Úsalo para aprender de secuencias de referencia que te pase el usuario.
+- `scripts/estudiar_xsq.js <archivo.xsq>`: estadísticas de cómo está hecha una secuencia ajena (tipos de efecto, duraciones, simultaneidad, pistas de tiempo).
+- `scripts/cruzar_con_audio.js <archivo.xsq> <analisis.json> [--json salida.json]`: cruza cada efecto de una secuencia con el análisis afinado de **su mismo audio**: dónde empiezan (golpe, contratiempo, semicorchea, melodía, libre), cuánto duran en golpes, qué golpes reciben efecto según su fuerza, qué se enciende según el volumen, cambios de escena, tipos y colores. Corrige solo el adelanto constante de la luz. Úsalo para aprender de las secuencias de referencia del usuario y para comparar una versión nueva de la skill (con `--volcar`) contra ellas. Antes analiza el mp3 de la secuencia (el de su `<mediaFile>`) con `analizar.js` + `afinar_tiempos.js`.
+- `scripts/buscar_desfase.js <archivo.xsq> <analisis.json>`: histograma del desfase entre los inicios de efecto y los golpes (para ver si una secuencia está hecha adelantada o con otra versión del audio).
+- Si el usuario trae secuencias en un zip o USB, comprueba que se extraen enteras (un .xsq vacío o sin `</xsequence>` al final está dañado) antes de sacar conclusiones.
 - `scripts/leer_fseq.js <fseq> <canalInicio> <n> <t0> <t1> <cada>`: vuelca valores de canales del render para comprobar algo concreto.
 - Detalles de la API y de los parámetros de efectos: `references/api_xlights.md`.

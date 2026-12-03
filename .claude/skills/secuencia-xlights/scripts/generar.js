@@ -2,7 +2,14 @@
 // Estilo: efectos guiados por la fuerza REAL de cada golpe/contratiempo (fuerte = grande, medio = pequeno, flojo = silencio),
 // sobre GRUPOS del layout, escenas por frase, paletas por seccion, subidas + golpe de toda la casa en el primer tiempo,
 // brillo de los efectos largos siguiendo la envolvente de volumen, fundidos cruzados de medio golpe.
-// Uso: node generar.js <mp3> <xsq> <analisis.json> <layout.json> [--solo-stats]
+// v9 (aprendido de secuencias hechas a mano: Cant stop the feeling, Michael Jackson Mix, Star Wars...):
+//   no se marcan todos los golpes (umbral medio 0.4), la melodia/voz fuera de la rejilla tambien enciende luces,
+//   semicorcheas rapidas en las partes fuertes, camas de movimiento troceadas por compas (nada de 16 golpes iguales),
+//   mas persecuciones (SingleStrand) y cortes secos en las partes con ritmo (fundidos solo en lo tranquilo).
+// v10: PERSONALIDAD por cancion (paleta, repertorio de escenas de 14, golpe, tranquila, subida, caida, acentos, fondos, melodia, final)
+//   sorteada con semilla fija por nombre de archivo; --semilla X da otra version de la misma cancion.
+// Uso: node generar.js <mp3> <xsq> <analisis.json> <layout.json> [--solo-stats] [--volcar prueba.xsq] [--semilla X]
+//   --volcar escribe un .xsq minimo con los efectos (sin xLights) para medirlo con cruzar.js
 //   layout.json traduce los ROLES internos (Matrix, Megatree, Arcos, MinitreesJardin...) a los nombres reales del layout.
 //   Un rol a null (o ausente) se omite: sus efectos simplemente no se crean.
 let mixtaN = 0;
@@ -85,6 +92,73 @@ const R = '#FF0000', G = '#00C000', W = '#FFFFFF', O = '#FFB000', B = '#0040FF',
 const ST = (CFG.melodia || []).map(n => { MAP['__m_' + n] = n; return '__m_' + n; });
 if (!ST.length) ST.push('Minitrees');
 
+// ===== v10: PERSONALIDAD propia de cada cancion =====
+// Antes todas las secuencias eran "la misma adaptada a la cancion" (mismas 7 escenas en el mismo orden, misma paleta,
+// misma subida...). Ahora cada cancion sortea (con semilla fija por nombre de archivo, reproducible) su paleta, SU
+// repertorio de escenas (de 14), su escena "firma" de estribillo, como recorre la casa un golpe, la parte tranquila,
+// subidas, caidas, acentos, fondos y quien sigue la melodia. El caracter de la cancion (tempo/energia) pesa el sorteo.
+// --semilla <algo> da otra version distinta de la misma cancion.
+const iSem = process.argv.indexOf('--semilla');
+const hashStr = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+const SEMILLA = (hashStr(require('path').basename(MP3).toLowerCase()) ^ (iSem > 0 ? hashStr(String(process.argv[iSem + 1])) : 0)) >>> 0;
+const rnd = (() => { let a = SEMILLA; a ^= a >>> 16; a = Math.imul(a, 0x85ebca6b); a ^= a >>> 13; a = Math.imul(a, 0xc2b2ae35); a ^= a >>> 16; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+const eligeP = pesos => { const ks = Object.keys(pesos), tot = ks.reduce((s, k) => s + pesos[k], 0); let r = rnd() * tot; for (const k of ks) if ((r -= pesos[k]) <= 0) return k; return ks[ks.length - 1]; };
+const baraja = arr => { const x = [...arr]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+// Memoria del show: lo que ya usan las OTRAS canciones pesa menos (x0.35 por cada cancion que lo usa), para que
+// las secuencias del show se distingan entre si. Se guarda en secuencia_personalidades.json junto al layout.
+const MEMO = require('path').join(require('path').dirname(LAY), 'secuencia_personalidades.json');
+const CLAVE = require('path').basename(MP3).replace(/.[^.]+$/, '');
+const OTRAS = (() => { try { const m = JSON.parse(fs.readFileSync(MEMO, 'utf8')); delete m[CLAVE]; return Object.values(m); } catch { return []; } })();
+const penaliza = (campo, pesos, f = 0.35) => Object.fromEntries(Object.entries(pesos).map(([k, v]) => [k, v * Math.pow(f, OTRAS.filter(o => o[campo] === k).length)]));
+const sacaN = (pesos, n) => { const p = { ...pesos }, out = []; while (out.length < n && Object.keys(p).length) { const k = eligeP(p); out.push(k); delete p[k]; } return out; };
+const enMedia = A.barEnergy.reduce((s, v) => s + v, 0) / A.barEnergy.length;
+const pctFuertes = A.beatStr.filter(s => s >= 0.6).length / A.beatStr.length;
+const CARACTER = A.bpm < 95 && enMedia < 0.6 ? 'tranquila' : (A.bpm >= 128 || pctFuertes > 0.6) ? 'energica' : 'alegre';
+const peso = (base, por) => Object.fromEntries(Object.entries(base).map(([k, v]) => [k, v * ((por[CARACTER] || {})[k] || 1)]));
+const MO = '#8000FF', RS = '#FF00C0', CY = '#00FFFF', AM = '#FFFF00', NA = '#FF6000';
+const FAMILIAS = {
+  clasica: { baja: [['#FFD8A0', '#FFB000']], caida: [['#0040FF', '#FFFFFF']], final: [['#FFD8A0', '#FFB000']], media: [['#FF0000', '#00C000'], ['#00C000', '#FFFFFF'], ['#FF0000', '#FFFFFF']], alta: [['#FFB000', '#FFFFFF'], ['#FF0000', '#FFB000'], ['#FFB000', '#FF0000', '#FFFFFF']] },
+  hielo: { baja: [['#6090FF', '#FFFFFF']], caida: [['#0040FF', MO]], final: [['#FFFFFF', '#6090FF']], media: [['#0040FF', '#FFFFFF'], ['#6090FF', CY], ['#FFFFFF', '#0040FF']], alta: [['#FFFFFF', CY], ['#0040FF', '#FFFFFF', '#6090FF'], [CY, '#0040FF']] },
+  dorada: { baja: [['#FFD8A0', '#FFB000']], caida: [[NA, '#FFD8A0']], final: [['#FFB000', '#FFD8A0']], media: [['#FFB000', '#FFFFFF'], ['#FFB000', '#FF0000'], ['#FFD8A0', NA]], alta: [['#FFB000', '#FFFFFF'], [NA, '#FFB000', '#FFFFFF'], ['#FF0000', '#FFB000']] },
+  caramelo: { baja: [['#FFD8A0', '#FF8080']], caida: [['#FF0000', '#FFD8A0']], final: [['#FFD8A0', '#FF0000']], media: [['#FF0000', '#FFFFFF'], ['#FFFFFF', '#FF0000'], ['#FF0060', '#FFFFFF']], alta: [['#FF0000', '#FFFFFF'], ['#FFFFFF', '#FF0000', '#FF0060'], ['#FF0000', '#00C000', '#FFFFFF']] },
+  arcoiris: { baja: [['#FFD8A0', '#FF80C0']], caida: [[MO, '#0040FF']], final: [['#FFD8A0', '#FFB000']], media: [['#FF0000', '#00C000'], ['#0040FF', AM], [RS, CY], ['#FFB000', '#0040FF']], alta: [['#FF0000', AM, '#00C000'], ['#0040FF', RS, '#FFFFFF'], [CY, '#FFB000']] },
+  bosque: { baja: [['#00A040', '#FFD8A0']], caida: [['#00C000', '#0040FF']], final: [['#FFD8A0', '#00A040']], media: [['#00C000', '#FFB000'], ['#00C000', '#FFFFFF'], ['#FF0000', '#00C000']], alta: [['#00C000', '#FFB000', '#FFFFFF'], ['#FF0000', '#00C000', '#FFB000']] },
+  noche: { baja: [['#6000C0', '#6090FF']], caida: [['#0040FF', '#6000C0']], final: [['#6090FF', MO]], media: [[MO, RS], ['#0040FF', RS], [MO, '#FFFFFF']], alta: [[RS, '#FFFFFF'], [MO, CY, '#FFFFFF'], ['#0040FF', RS]] },
+};
+const ESC_MEDIA = { mixta: 1, arcos: 1, fluida: 1, bolas: 1, pinwheel: 1, matrices: 1, minitrees: 1, ola: 1, escalera: 1, espejo: 1, galaxia: 1, candy: 0.7 };
+const ESC_ALTA = { casaGolpe: 1, fluida: 1, pinwheel: 1, mixta: 1, ola: 1, fuegos: 1, rayos: 1, espejo: 1, candy: 0.7, escalera: 0.8 };
+const PREF = {
+  tranquila: { fluida: 2.5, galaxia: 2.5, arcos: 2, minitrees: 2, espejo: 1.5, matrices: 1.3, casaGolpe: 0.4, rayos: 0.4, fuegos: 0.7, escalera: 0.5 },
+  energica: { casaGolpe: 2, rayos: 2.5, fuegos: 2, ola: 2, escalera: 1.8, pinwheel: 1.5, matrices: 1.5, galaxia: 0.6, minitrees: 0.6 },
+  alegre: { candy: 2.5, bolas: 2, escalera: 2, mixta: 1.5, ola: 1.7, fuegos: 1.3, espejo: 1.3 },
+};
+const P = {
+  caracter: CARACTER,
+  familia: eligeP(penaliza('familia', peso({ clasica: 1, hielo: 1, dorada: 1, caramelo: 1, arcoiris: 1, bosque: 1, noche: 1 },
+    { tranquila: { hielo: 2.5, dorada: 2.5, clasica: 1.5, bosque: 1.5, arcoiris: 0.4, noche: 0.8 }, energica: { arcoiris: 2.5, noche: 2.5, caramelo: 1.5, dorada: 0.6 }, alegre: { caramelo: 2.5, clasica: 2, bosque: 1.5, arcoiris: 1.5 } }), 0.25)),
+  media: sacaN(penaliza('firmaMedia', peso(ESC_MEDIA, PREF), 0.5), 7), // se recorta segun cuantas frases medias tenga la cancion
+  alta: sacaN(penaliza('firmaAlta', peso(ESC_ALTA, PREF), 0.5), 7),
+  golpe: eligeP(penaliza('golpe', { todo: 1, ola: 1, centro: 1 })),          // como recorre la casa un golpe fuerte
+  tranquila: eligeP(penaliza('tranquila', peso({ estrellas: 1, velas: 1, nieve: 1, galaxia: 1 }, { tranquila: { velas: 1.5, nieve: 1.5 } }))),
+  caida: eligeP(penaliza('caida', { azul: 1, nieve: 1, rayo: 1 })),
+  subida: eligeP(penaliza('subida', peso({ barridos: 1, estrobo: 1, ola: 1, redoble: 1 }, { tranquila: { estrobo: 0.4, redoble: 0.6 }, energica: { estrobo: 2, redoble: 1.5 } }))),
+  entrada: eligeP(penaliza('entrada', { blanco: 1, color: 1, onda: 1 })),       // golpe al entrar una parte fuerte
+  acento: eligeP(penaliza('acento', { MegaStar: 1.5, Megatree: 1, Matrix: 1, Snows: 1 })),
+  melodia: eligeP(penaliza('melodia', { estrellas: 1.5, minitrees: 1, bolas: 1, ventanas: 1 })),
+  linea: eligeP(penaliza('linea', { chase: 1.5, marquee: 1, garlands: 1 })),  // fondo de los elementos lineales
+  fondoMatrix: eligeP(penaliza('fondoMatrix', { wash: 1, plasma: 1, garlands: 1, nieve: 1 })),
+  fondoTree: eligeP(penaliza('fondoTree', { spirals: 1, twinkle: 1, garlands: 1 })),
+  final: eligeP(penaliza('final', { belen: 1, estrellas: 1, galaxia: 1 })),
+  umbral: +(0.36 + rnd() * 0.1).toFixed(2),
+  vel: +(0.75 + rnd() * 0.6).toFixed(2),
+};
+// Orden espacial de la casa de izquierda a derecha (Jardin = izquierda) para olas y golpes que la recorren
+const ORDEN_LR = ['MinitreesJardin', 'BolasJardin', 'Arcos', 'Megatree', 'Matrix', 'BolasEntrada', 'MinitreesEntrada'];
+const PASO_OLA = () => FR;
+// Ola sin perder la sincronia: TODO se enciende EN el golpe y la ola se dibuja al APAGARSE (cada elemento dura un poco mas
+// que el anterior). Con retrasos al encender, el grueso de la luz llegaba 50-75 ms tarde (medido: 83 % de golpes tarde).
+const colaOla = (j, n, len) => len * (0.45 + 0.55 * j / Math.max(1, n - 1));
+
 // ---- Estructura musical ----
 const { beats, bars, durationMs: END } = A;
 const beatLen = beats[1] - beats[0], barLen = beatLen * 4;
@@ -93,15 +167,20 @@ for (let i = 0; i < bars.length; i += 4) {
   const en = A.barEnergy.slice(i, i + 4), m = en.reduce((a, b) => a + b, 0) / en.length;
   frases.push({ s: i === 0 ? 0 : bars[i], e: bars[i + 4] || END, en: m, barIdx: i });
 }
-const finIdx = frases.findIndex((f, k) => k > 3 && f.en < 0.2);
+// Niveles relativos al maximo de la cancion (una cancion con intro muy larga y suave tambien tiene partes "altas")
+const EMAX = Math.max(0.6, ...frases.map(f => f.en)), ESC_E = Math.min(1, EMAX / 0.85); // solo baja umbrales, nunca los sube
+// Final = desde la ultima frase floja tras la cual ya no vuelve nada fuerte (no una intro larga y suave)
+let finIdx = -1;
+for (let k = frases.length - 1; k > 3; k--) { if (frases[k].en < 0.2 * ESC_E) finIdx = k; else break; }
+if (finIdx > 0 && frases[finIdx].s < END * 0.75) finIdx = -1;
 frases.forEach((f, k) => {
-  f.caida = k > 0 && frases[k - 1].en - f.en > 0.15;
-  f.nivel = finIdx > 0 && k >= finIdx ? 'final' : f.caida ? 'caida' : f.en < 0.35 ? 'baja' : f.en < 0.62 ? 'media' : 'alta';
+  f.caida = k > 0 && frases[k - 1].en - f.en > 0.15 * ESC_E;
+  f.nivel = finIdx > 0 && k >= finIdx ? 'final' : f.caida ? 'caida' : f.en < 0.35 * ESC_E ? 'baja' : f.en < 0.62 * ESC_E ? 'media' : 'alta';
 });
 // Secciones = frases consecutivas del mismo nivel; cada seccion tiene su paleta fija
 const secciones = [];
 frases.forEach(f => { const ult = secciones[secciones.length - 1]; if (ult && ult.nivel === f.nivel) ult.frases.push(f); else secciones.push({ nivel: f.nivel, frases: [f] }); });
-const PAL_NIVEL = CFG.paletas || { baja: [[C, O]], caida: [[B, W]], final: [[C, O]], media: [[R, G], [G, W], [R, W]], alta: [[O, W], [R, O], [O, R, W]] };
+const PAL_NIVEL = CFG.paletas || Object.fromEntries(Object.entries(FAMILIAS[P.familia]).map(([k, v]) => [k, baraja(v)]));
 const usados = { media: 0, alta: 0 };
 secciones.forEach((sec, n) => {
   const lista = PAL_NIVEL[sec.nivel];
@@ -110,8 +189,15 @@ secciones.forEach((sec, n) => {
   sec.frases.forEach((f, j) => { f.P = sec.P; f.sec = sec; f.j = j; f.primera = j === 0; });
   sec.sube = n > 0 && ['media', 'alta'].includes(sec.nivel) && ['baja', 'caida', 'media'].includes(secciones[n - 1].nivel) && (sec.nivel === 'alta' || secciones[n - 1].nivel !== 'media');
 });
+// v10: tamano del repertorio segun cuantas frases de cada nivel hay (3 a 7): una cancion con muchos estribillos no se queda en ping-pong de 2 escenas
+for (const nv of ['media', 'alta']) { const nf = frases.filter(f => f.nivel === nv).length; P[nv] = P[nv].slice(0, Math.max(3, Math.min(7, Math.round(nf / 3) + (rnd() < 0.5 ? 1 : 0)))); }
+P.firmaMedia = P.media[0]; P.firmaAlta = P.alta[0];
+if (OTRAS.length) console.log(`Memoria del show: ${OTRAS.length} canciones con personalidad guardada (se evita repetir lo suyo)`);
+console.log(`Personalidad (semilla ${SEMILLA}): ${CARACTER} | paleta ${P.familia} | media [${P.media}] alta [${P.alta}] | golpe ${P.golpe} | tranquila ${P.tranquila} | caida ${P.caida} | subida ${P.subida} | entrada ${P.entrada} | acentos ${P.acento} | melodia ${P.melodia} | lineas ${P.linea} | fondos ${P.fondoMatrix}/${P.fondoTree} | final ${P.final} | umbral ${P.umbral} vel ${P.vel}`);
 console.log(secciones.map(s => `${(s.s / 1000).toFixed(0)}s ${s.nivel}x${s.frases.length}${s.sube ? '^' : ''}`).join(' | '));
 
+// En las secuencias hechas a mano solo ~50-70 % de los golpes medios llevan efecto: no se marca todo
+const UMBRAL_MEDIO = P.umbral; // v10: 0.36-0.46 segun la cancion (unas mas densas que otras)
 const barSet = new Set(bars); let pp = 0;
 const posGolpe = beats.map(t => (barSet.has(t) ? (pp = 0) : ++pp));
 // ===== v6: los efectos siguen los golpes REALES de la cancion =====
@@ -126,7 +212,7 @@ const golpesDe = (s, e) => {
     const hasta = Math.min(off || 1e12, sig ? sig.t : g.t + 2 * beatLen);
     // dura lo que suena el golpe (caida de 6 dB), sin pasar del siguiente golpe que suena
     g.len = Math.max(beatLen * 0.4, Math.min(2 * beatLen, hasta - g.t, (A.beatDecay[g.i] || beatLen) * 1.2));
-    g.nivel = g.s >= 0.6 ? 'fuerte' : g.s >= 0.3 ? 'medio' : (g.p === 0 ? 'medio' : 'flojo');
+    g.nivel = g.s >= 0.6 ? 'fuerte' : g.s >= UMBRAL_MEDIO ? 'medio' : (g.p === 0 && g.s >= 0.2 ? 'medio' : 'flojo');
     g.br = Math.round((45 + 55 * Math.min(1, g.s)) * INT);
     g.off = off ? { t: off, s: A.offbeats[g.i][1] } : null;
   });
@@ -145,15 +231,46 @@ const FONDOS = {
   EntreBolas: ['Color Wash', ''], Tejado: ['Color Wash', ''], Cornisa: ['Color Wash', ''],
   Snows: ['Twinkle', 'E_SLIDER_Twinkle_Count=25,E_SLIDER_Twinkle_Steps=40'], VentanaHab: ['Color Wash', ''], VentanaTej: ['Color Wash', ''],
 };
+// v10: el fondo de matriz y megatree cambia segun la cancion
+FONDOS.Matrix = { wash: ['Color Wash', 'E_TEXTCTRL_ColorWash_Cycles=1.0'], plasma: ['Plasma', 'E_CHOICE_Plasma_Color=Normal,E_SLIDER_Plasma_Line_Density=3,E_SLIDER_Plasma_Style=3,E_SLIDER_Plasma_Speed=' + Math.round(10 * P.vel)],
+  garlands: ['Garlands', 'E_CHOICE_Garlands_Direction=Up,E_SLIDER_Garlands_Spacing=10,E_SLIDER_Garlands_Type=1,E_TEXTCTRL_Garlands_Cycles=2.0'], nieve: ['Snowflakes', 'E_SLIDER_Snowflakes_Count=30,E_SLIDER_Snowflakes_Speed=' + Math.round(6 * P.vel) + ',E_SLIDER_Snowflakes_Type=2'] }[P.fondoMatrix];
+FONDOS.Megatree = { spirals: FONDOS.Megatree, twinkle: ['Twinkle', 'E_SLIDER_Twinkle_Count=30,E_SLIDER_Twinkle_Steps=30'],
+  garlands: ['Garlands', 'E_CHOICE_Garlands_Direction=Down,E_SLIDER_Garlands_Spacing=8,E_SLIDER_Garlands_Type=0,E_TEXTCTRL_Garlands_Cycles=2.0'] }[P.fondoTree];
+const marquee = (g, s, e, cols, rev, br) => add(g, 'Marquee', `E_SLIDER_Marquee_Band_Size=3,E_SLIDER_Marquee_Skip_Size=3,E_SLIDER_Marquee_Speed=${Math.max(1, Math.round(3 * P.vel * A.bpm / 120))},E_SLIDER_Marquee_Thickness=1,E_CHECKBOX_Marquee_Reverse=${rev ? 1 : 0}`, cols, s, e, br);
+const guirnalda = (g, s, e, cols, dir, ciclos, br) => add(g, 'Garlands', `E_CHOICE_Garlands_Direction=${dir},E_SLIDER_Garlands_Spacing=7,E_SLIDER_Garlands_Type=0,E_TEXTCTRL_Garlands_Cycles=${Math.max(1, ciclos).toFixed(1)}`, cols, s, e, br);
 const SOLAPA = { Minitrees: ['MinitreesJardin', 'MinitreesEntrada', 'Stars'], Bolas: ['BolasJardin', 'BolasEntrada'], EntreBolas: ['Valla-1'], Snows: ['Perchas'] };
-function ponerFondo(s, e, P, br, protas, fi = 0.4, fo = 0.4) {
+// Lineales (arcos, tejado, cornisa, entre bolas): el fondo es una persecucion que cambia de sentido cada compas
+const LINEALES = new Set(['Arcos', 'Tejado', 'Cornisa', 'EntreBolas']);
+function ponerFondo(s, e, P, br, protas, fi = 0.4, fo = 0.4, trocear = false) {
   for (const [g, [fx, set]] of Object.entries(FONDOS)) {
     if (protas.includes(g) || (SOLAPA[g] || []).some(x => protas.includes(x))) continue;
-    fondo(g, fx, set, g === 'Snows' ? [W, P[0]] : P, s, e, br, fi, fo);
+    const cols = g === 'Snows' ? [W, P[0]] : P;
+    if (!trocear) { fondo(g, fx, set, cols, s, e, br, fi, fo); continue; }
+    // Partes con ritmo: el fondo tambien se mueve con la musica, un tramo por compas (sin fundidos, cortes secos)
+    let n = 0;
+    for (let t = s; t < e - 50; t += barLen, n++) {
+      const t2 = Math.min(e, t + barLen), c2 = n % 2 ? [cols[1] || cols[0], cols[0]] : cols;
+      if (LINEALES.has(g)) {
+        if (P.linea === 'marquee') marquee(g, t, t2, c2, n % 2, br);
+        else if (P.linea === 'garlands') guirnalda(g, t, t2, c2, n % 2 ? 'Right' : 'Left', 1, br);
+        else chase(g, t, t2, c2, n % 2 ? 'Right-Left' : 'Left-Right', 1, br);
+      }
+      else fondo(g, fx, set, c2, t, t2, br, n === 0 ? fi : 0, 0);
+    }
   }
 }
 const nucleoBelen = (s, e, br) => { fijo('Nacimiento', s, e, C, br, 0.5, 0.5); fijo('Belen_Estrella', s, e, O, 85); };
 
+// v10: un golpe fuerte de "toda la casa" se dibuja distinto en cada cancion: todo a la vez, ola de un lado a otro
+// o desde el centro hacia fuera. El primer elemento siempre cae EN el golpe (la sincronia no se pierde).
+let olaDir = 0;
+function golpeCasa(g, col, len, br) {
+  const paso = PASO_OLA();
+  if (P.golpe === 'ola') { const fila = (olaDir++) % 2 ? [...ORDEN_LR].reverse() : ORDEN_LR; fila.forEach((m, j) => pulso(m, g.t, colaOla(j, fila.length, len), col, br)); return; }
+  if (P.golpe === 'centro') { [['Megatree', 'Matrix'], ['Arcos'], ['BolasJardin', 'BolasEntrada'], ['MinitreesJardin', 'MinitreesEntrada']].forEach((r, j) => r.forEach(m => pulso(m, g.t, colaOla(j, 4, len), col, br))); return; }
+  ['Arcos', 'MinitreesJardin', 'BolasJardin', 'MinitreesEntrada', 'BolasEntrada'].forEach(x => pulso(x, g.t, len, col, br));
+  cortina('Matrix', g.t, g.t + len, col, 'center', 'open', br);
+}
 const ESC = {
   arcos(f, gs, a, b) { // barrido por los arcos con cada golpe que suena; medio = barrido corto y tenue
     add("Megatree", "Spirals", "E_SLIDER_Spirals_Count=3,E_SLIDER_Spirals_Rotation=15,E_SLIDER_Spirals_Thickness=45,T_TEXTCTRL_Fadein=0.3", [a, b], f.s, f.e, Math.round(65 * INT));
@@ -197,8 +314,7 @@ const ESC = {
     let lado = 0;
     suenan(gs).forEach(g => {
       if (g.nivel === 'fuerte') {
-        ['Arcos', 'MinitreesJardin', 'BolasJardin', 'MinitreesEntrada', 'BolasEntrada'].forEach(x => pulso(x, g.t, g.len, g.p % 2 ? b : a, g.br));
-        cortina('Matrix', g.t, g.t + g.len, g.p % 2 ? b : a, 'center', 'open', g.br);
+        golpeCasa(g, g.p % 2 ? b : a, g.len, g.br);
         if (g.s >= 0.85) onda('Megatree', g.t, g.t + beatLen * 2, W);
       } else {
         const L = (lado++) % 2;
@@ -212,16 +328,17 @@ const ESC = {
   },
   fluida(f, gs, a, b, br = Math.round(85 * INT)) { // casa completa en movimiento (velocidades atadas al tempo) + los golpes fuertes resaltan encima
     const nb = Math.round((f.e - f.s) / barLen);
-    for (let h = 0; h < 2; h++) {
-      const s = f.s + h * (f.e - f.s) / 2, e = f.s + (h + 1) * (f.e - f.s) / 2, c1 = h ? b : a, c2 = h ? a : b, nbh = nb / 2;
-      add('Megatree', h ? 'Butterfly' : 'Spirals', h ? 'E_CHOICE_Butterfly_Colors=Palette,E_SLIDER_Butterfly_Style=4,E_SLIDER_Butterfly_Speed=20,E_SLIDER_Butterfly_Chunks=1,E_SLIDER_Butterfly_Skip=3,T_TEXTCTRL_Fadein=0.3'
+    const tramos = Math.max(2, nb); // un tramo por compas (las secuencias a mano casi nunca pasan de 4 golpes iguales)
+    for (let h = 0; h < tramos; h++) {
+      const s = f.s + h * (f.e - f.s) / tramos, e = f.s + (h + 1) * (f.e - f.s) / tramos, c1 = h % 2 ? b : a, c2 = h % 2 ? a : b, nbh = nb / tramos;
+      add('Megatree', h % 2 ? 'Butterfly' : 'Spirals', h % 2 ? 'E_CHOICE_Butterfly_Colors=Palette,E_SLIDER_Butterfly_Style=4,E_SLIDER_Butterfly_Speed=20,E_SLIDER_Butterfly_Chunks=1,E_SLIDER_Butterfly_Skip=3,T_TEXTCTRL_Fadein=0.3'
         : 'E_SLIDER_Spirals_Count=3,E_SLIDER_Spirals_Rotation=20,E_SLIDER_Spirals_Thickness=45,T_TEXTCTRL_Fadein=0.3', [c1, c2], s, e, br);
-      add('Matrix', 'Wave', `E_SLIDER_Number_Waves=${h ? 1200 : 900},E_SLIDER_Thickness_Percentage=30,E_SLIDER_Wave_Speed=${Math.round(30 * 126 / A.bpm)}`, [c1, c2], s, e, br);
-      barrido('Arcos', s, e, [c1, c2], h ? 'Left' : 'Right', nbh * 2, 2, br);
+      add('Matrix', 'Wave', `E_SLIDER_Number_Waves=${h % 2 ? 1200 : 900},E_SLIDER_Thickness_Percentage=30,E_SLIDER_Wave_Speed=${Math.round(30 * 126 / A.bpm)}`, [c1, c2], s, e, br);
+      barrido('Arcos', s, e, [c1, c2], h % 2 ? 'Left' : 'Right', Math.max(1, nbh * 2), 2, br);
       lavado('Minitrees', s, e, [c1, c2], nbh, br);
       add('Bolas', 'Twinkle', 'E_SLIDER_Twinkle_Count=35,E_SLIDER_Twinkle_Steps=20', [c1, c2, W], s, e, br);
-      chase('EntreBolas', s, e, [c1, W], h ? 'Left-Right' : 'Right-Left', nbh, br);
-      chase('Tejado', s, e, [c1, c2], 'Bounce from Left', nbh, br);
+      chase('EntreBolas', s, e, [c1, W], h % 2 ? 'Left-Right' : 'Right-Left', Math.max(1, nbh), br);
+      chase('Tejado', s, e, [c1, c2], h % 2 ? 'Right-Left' : 'Left-Right', Math.max(1, nbh), br);
       lavado('Cornisa', s, e, [c2, c1], nbh, br * 0.8);
       add('Snows', 'Twinkle', 'E_SLIDER_Twinkle_Count=40,E_SLIDER_Twinkle_Steps=25', [W, c1], s, e, br);
     }
@@ -260,10 +377,149 @@ const ESC = {
     contras(gs).forEach((c, n) => chase('Tejado', c.t, c.t + c.len * 2, [b, W], n % 2 ? 'Left-Right' : 'Right-Left', 1, c.br));
     return ['Megatree', 'Matrix', 'BolasJardin', 'BolasEntrada', 'Bolas', 'Tejado'];
   },
+  // ---- v10: escenas nuevas ----
+  ola(f, gs, a, b) { // cada golpe que suena cruza la casa de un lado a otro (los medios solo media casa)
+    let d = 0; const paso = PASO_OLA();
+    suenan(gs).forEach(g => {
+      const fila = (d++) % 2 ? [...ORDEN_LR].reverse() : ORDEN_LR, n = g.nivel === 'fuerte' ? fila.length : 4;
+      fila.slice(0, n).forEach((m, j) => pulso(m, g.t, colaOla(j, n, g.len), g.p % 2 ? b : a, g.br));
+    });
+    contras(gs).forEach(c => pulso('MegaStar', c.t, c.len, W, c.br));
+    gs.filter(g => g.p === 0).forEach((g, n) => chase('Tejado', g.t, g.t + barLen, [a, W], n % 2 ? 'Left-Right' : 'Right-Left', 1, 60));
+    return [...ORDEN_LR, 'Minitrees', 'Bolas', 'Tejado', 'MegaStar'];
+  },
+  escalera(f, gs, a, b) { // cada tiempo del compas enciende el siguiente escalon (izq->der, al compas siguiente der->izq) y se queda hasta el final del compas
+    const pasos = ['MinitreesJardin', 'BolasJardin', 'BolasEntrada', 'MinitreesEntrada'];
+    gs.forEach(g => {
+      if (g.nivel === 'flojo' && g.p !== 0) return;
+      const finC = Math.min(f.e, bars.find(x => x > g.t + 10) || f.e), q = g.p % 4;
+      fijo(Math.floor(g.i / 4) % 2 ? pasos[3 - q] : pasos[q], g.t, finC, g.p % 2 ? b : a, g.br);
+    });
+    suenan(gs).filter(g => g.nivel === 'fuerte').forEach(g => barrido('Matrix', g.t, g.t + g.len, [W], g.p % 2 ? 'Left' : 'Right', 1, 1, g.br));
+    gs.filter(g => g.p === 0).forEach(g => barrido('Megatree', g.t, Math.min(f.e, g.t + barLen), [a, b], 'up', 1, 4, Math.round(70 * INT)));
+    contras(gs).forEach(c => pulso('Arcos', c.t, c.len, W, c.br));
+    return [...pasos, 'Minitrees', 'Bolas', 'Matrix', 'Megatree', 'Arcos'];
+  },
+  espejo(f, gs, a, b) { // simetrico: fuertes = onda del centro hacia fuera; medios = un anillo cada vez, saliendo
+    const anillos = [['Megatree', 'Matrix'], ['Arcos', 'Tejado'], ['BolasJardin', 'BolasEntrada'], ['MinitreesJardin', 'MinitreesEntrada']], paso = PASO_OLA();
+    let k = 0;
+    suenan(gs).forEach(g => {
+      if (g.nivel === 'fuerte') { anillos.forEach((r, j) => r.forEach(m => pulso(m, g.t, colaOla(j, 4, g.len), j % 2 ? b : a, g.br))); k = 1; }
+      else { anillos[k % 4].forEach(m => pulso(m, g.t, g.len, k % 2 ? b : a, g.br)); k++; }
+    });
+    contras(gs).forEach(c => pulso('MegaStar', c.t, c.len, W, c.br));
+    return ['Megatree', 'Matrix', 'Arcos', 'Tejado', 'BolasJardin', 'BolasEntrada', 'Bolas', 'MinitreesJardin', 'MinitreesEntrada', 'Minitrees', 'MegaStar'];
+  },
+  galaxia(f, gs, a, b) { // megatree con galaxia/abanico por compas, ondas en la matriz en los fuertes, guirnaldas en los arcos
+    const br = Math.round(85 * INT);
+    gs.filter(g => g.p === 0).forEach((g, n) => add('Megatree', n % 2 ? 'Fan' : 'Galaxy', n % 2
+      ? `E_SLIDER_Fan_Num_Blades=3,E_SLIDER_Fan_Blade_Width=50,E_SLIDER_Fan_Revolutions=${Math.round(360 * P.vel)},E_SLIDER_Fan_Duration=100,E_SLIDER_Fan_Start_Radius=1,E_SLIDER_Fan_End_Radius=100,E_SLIDER_Fan_CenterX=50,E_SLIDER_Fan_CenterY=50,E_CHECKBOX_Fan_Blend_Edges=1`
+      : `E_SLIDER_Galaxy_CenterX=50,E_SLIDER_Galaxy_CenterY=50,E_SLIDER_Galaxy_Start_Radius=1,E_SLIDER_Galaxy_End_Radius=100,E_SLIDER_Galaxy_Start_Width=5,E_SLIDER_Galaxy_End_Width=40,E_SLIDER_Galaxy_Revolutions=${Math.round(720 * P.vel)},E_SLIDER_Galaxy_Duration=100,E_CHECKBOX_Galaxy_Blend_Edges=1`,
+      [a, b], g.t, Math.min(f.e, g.t + barLen), br));
+    suenan(gs).filter(g => g.nivel === 'fuerte').forEach(g => add('Matrix', 'Ripple', 'E_CHOICE_Ripple_Movement=Explode,E_CHOICE_Ripple_Object_To_Draw=Circle,E_SLIDER_Ripple_Thickness=3,E_TEXTCTRL_Ripple_Cycles=1.0', [g.p % 2 ? b : a], g.t, g.t + g.len, g.br));
+    guirnalda('Arcos', f.s, f.e, [a, b], 'Left', Math.round((f.e - f.s) / barLen), Math.round(70 * INT));
+    let lado = 0; suenan(gs).filter(g => g.nivel === 'medio').forEach(g => pulso((lado++) % 2 ? 'BolasEntrada' : 'BolasJardin', g.t, g.len, b, g.br));
+    contras(gs).forEach((c, n) => pulso(ST[(n * 5) % ST.length], c.t, c.len * 1.5, W, c.br));
+    return ['Megatree', 'Matrix', 'Arcos', 'BolasJardin', 'BolasEntrada', 'Bolas'];
+  },
+  candy(f, gs, a, b) { // baston de caramelo: franjas que avanzan por los lineales y espiral fina; cambian de sentido en cada primer tiempo fuerte
+    const br = Math.round(85 * INT), cortes = [f.s, ...gs.filter(g => g.p === 0 && g.s >= 0.6 && g.t > f.s + beatLen).map(g => g.t), f.e];
+    for (let i = 0; i < cortes.length - 1; i++) {
+      const s = cortes[i], e = cortes[i + 1];
+      ['Tejado', 'Cornisa', 'EntreBolas', 'Arcos'].forEach(m => marquee(m, s, e, [a, b], i % 2, br));
+      add('Megatree', 'Spirals', `E_SLIDER_Spirals_Count=6,E_SLIDER_Spirals_Rotation=${Math.round((i % 2 ? -20 : 20) * P.vel)},E_SLIDER_Spirals_Thickness=50`, [a, b], s, e, br);
+    }
+    let lado = 0;
+    suenan(gs).forEach(g => {
+      if (g.nivel === 'fuerte') { pulso('Matrix', g.t, g.len, g.p % 2 ? b : a, g.br); pulso('MegaStar', g.t, g.len, W, g.br); }
+      const L = (lado++) % 2; pulso(L ? 'BolasEntrada' : 'BolasJardin', g.t, g.len, L ? a : b, g.br); pulso(L ? 'MinitreesJardin' : 'MinitreesEntrada', g.t, g.len, W, Math.round(g.br * 0.7));
+    });
+    return ['Tejado', 'Cornisa', 'EntreBolas', 'Arcos', 'Megatree', 'Matrix', 'BolasJardin', 'BolasEntrada', 'Bolas', 'MinitreesJardin', 'MinitreesEntrada', 'Minitrees', 'MegaStar'];
+  },
+  fuegos(f, gs, a, b) { // fuegos artificiales en matriz/megatree en los fuertes (con destello en el golpe), estrellas en los medios
+    let n = 0;
+    suenan(gs).forEach(g => {
+      if (g.nivel === 'fuerte') {
+        const m = (n++) % 2 ? 'Matrix' : 'Megatree';
+        pulso(m, g.t, beatLen * 0.3, W, g.br);
+        add(m, 'Fireworks', 'E_CHECKBOX_Fireworks_Gravity=1,E_SLIDER_Fireworks_Count=40,E_SLIDER_Fireworks_Explosions=8,E_SLIDER_Fireworks_Fade=40,E_SLIDER_Fireworks_Velocity=4', [a, b, W], g.t, g.t + Math.max(g.len, beatLen * 1.2), g.br);
+        pulso(n % 2 ? 'BolasJardin' : 'BolasEntrada', g.t, g.len, a, g.br);
+      } else pulso(ST[(n++ * 3) % ST.length], g.t, g.len, b, g.br);
+    });
+    add('Snows', 'Twinkle', 'E_SLIDER_Twinkle_Count=40,E_SLIDER_Twinkle_Steps=15', [W, a], f.s, f.e, 70);
+    contras(gs).forEach((c, k) => pulso(k % 2 ? 'MinitreesJardin' : 'MinitreesEntrada', c.t, c.len, W, c.br));
+    return ['Matrix', 'Megatree', 'BolasJardin', 'BolasEntrada', 'Bolas', 'Snows', 'MinitreesJardin', 'MinitreesEntrada', 'Minitrees'];
+  },
+  rayos(f, gs, a, b) { // dramatica: rayos en la matriz y onda en el megatree en los fuertes; el resto casi a oscuras con un lado en los medios
+    let lado = 0;
+    suenan(gs).forEach(g => {
+      if (g.nivel === 'fuerte') {
+        add('Matrix', 'Lightning', 'E_SLIDER_Number_Bolts=3,E_SLIDER_Number_Segments=6,E_CHOICE_Lightning_Direction=Down,E_SLIDER_Lightning_TopX=0,E_SLIDER_Lightning_TopY=0,E_SLIDER_Lightning_BOTX=0,E_SLIDER_Lightning_BOTY=0', [W, a], g.t, g.t + g.len, 100);
+        onda('Megatree', g.t, g.t + g.len, g.p % 2 ? b : a, g.br);
+        pulso('Arcos', g.t, g.len * 0.6, W, g.br); pulso('MegaStar', g.t, g.len, W, g.br);
+        add('Snows', 'Strobe', 'E_SLIDER_Strobe_Duration=10,E_SLIDER_Strobe_Type=1,E_SLIDER_Number_Strobes=3', [W], g.t, g.t + g.len, 90);
+      } else { const L = (lado++) % 2; ['Minitrees', 'Bolas'].forEach(x => pulso(x + (L ? 'Entrada' : 'Jardin'), g.t, g.len, L ? b : a, g.br)); }
+    });
+    contras(gs).forEach((c, n) => chase('Cornisa', c.t, c.t + c.len * 2, [W], n % 2 ? 'Left-Right' : 'Right-Left', 1, c.br));
+    return ['Matrix', 'Megatree', 'Arcos', 'MegaStar', 'Snows', 'MinitreesJardin', 'MinitreesEntrada', 'BolasJardin', 'BolasEntrada', 'Cornisa'];
+  },
 };
 
-const PLAN = { media: ['mixta', 'arcos', 'fluida', 'bolas', 'pinwheel', 'matrices', 'minitrees'], alta: ['casaGolpe', 'fluida', 'pinwheel', 'mixta'] };
-const cuenta = { media: 0, alta: 0 };
+// v10: cada cancion usa SU repertorio (P.media / P.alta). La primera frase de cada seccion lleva la escena "firma"
+// (asi los estribillos se reconocen entre si); el resto sale de una baraja que se rehace al agotarse (sin orden fijo).
+const mazo = { media: [], alta: [] };
+function siguienteEscena(nivel, f, previa) {
+  const firma = nivel === 'media' ? P.firmaMedia : P.firmaAlta;
+  if (f.primera && firma !== previa) return firma;
+  if (!mazo[nivel].length) mazo[nivel] = baraja(P[nivel].length > 1 ? P[nivel].filter(x => x !== firma) : P[nivel]);
+  let n = mazo[nivel].shift();
+  if (n === previa && mazo[nivel].length) { mazo[nivel].push(n); n = mazo[nivel].shift(); }
+  if (n === previa) n = P[nivel].find(x => x !== previa) || n;
+  return n;
+}
+// v10: partes tranquilas con 4 tratamientos distintos (sorteado por cancion)
+function tranquila(f, k, gs, nivel) {
+  const caida = nivel === 'caida', modo = caida ? null : P.tranquila;
+  const warm = caida ? AZ : f.P[0], br0 = k === 0 ? 18 : 28;
+  if (caida) {
+    ponerFondo(f.s, f.e, f.P, br0, ['Matrix', 'Megatree', 'Minitrees'], f.primera ? 1.5 : 0, 0.4);
+    if (P.caida === 'nieve') { add('Matrix', 'Snowflakes', `E_SLIDER_Snowflakes_Count=30,E_SLIDER_Snowflakes_Speed=${Math.round(5 * P.vel)},E_SLIDER_Snowflakes_Type=2,T_TEXTCTRL_Fadein=0.8`, [W, AZ], f.s, f.e, 65); add('Megatree', 'Snowflakes', 'E_SLIDER_Snowflakes_Count=20,E_SLIDER_Snowflakes_Speed=4,E_SLIDER_Snowflakes_Type=1', [W, f.P[0]], f.s, f.e, 50); }
+    else if (P.caida === 'rayo') { add('Megatree', 'Twinkle', 'E_SLIDER_Twinkle_Count=15,E_SLIDER_Twinkle_Steps=50', [f.P[0], f.P[1] || W], f.s, f.e, 35); gs.filter(g => g.p === 0 && g.s >= 0.3).forEach(g => add('Matrix', 'Lightning', 'E_SLIDER_Number_Bolts=2,E_SLIDER_Number_Segments=5,E_CHOICE_Lightning_Direction=Down', [W, AZ], g.t, g.t + beatLen, 85)); }
+    else { add('Megatree', 'Twinkle', 'E_SLIDER_Twinkle_Count=15,E_SLIDER_Twinkle_Steps=50,T_TEXTCTRL_Fadein=1.0', [f.P[0], W], f.s, f.e, 40); add('Matrix', 'Meteors', 'E_SLIDER_Meteors_Count=8,E_SLIDER_Meteors_Length=25,E_CHOICE_Meteors_Effect=Down,E_SLIDER_Meteors_Speed=6,T_TEXTCTRL_Fadein=0.8', [W, AZ], f.s, f.e, 60); }
+    gs.filter(g => g.p === 0).forEach(g => pulso('Snows', g.t, barLen, AZ, 70));
+  } else if (modo === 'velas') { // calidez de velas: fuego bajo en la matriz, todo titilando, minitrees respirando por compas
+    ponerFondo(f.s, f.e, f.P, br0, ['Matrix', 'Megatree', 'Minitrees', 'Snows'], f.primera ? 1.5 : 0, 0.4);
+    add('Matrix', 'Fire', 'E_CHOICE_Fire_Location=Bottom,E_SLIDER_Fire_Height=30,E_SLIDER_Fire_HueShift=0,T_TEXTCTRL_Fadein=1.5', [O], f.s, f.e, 35);
+    add('Megatree', 'Twinkle', 'E_SLIDER_Twinkle_Count=20,E_SLIDER_Twinkle_Steps=60,T_TEXTCTRL_Fadein=1.0', [C, O], f.s, f.e, 30);
+    add('Snows', 'Twinkle', 'E_SLIDER_Twinkle_Count=15,E_SLIDER_Twinkle_Steps=60', [C, W], f.s, f.e, 30);
+    gs.filter(g => g.p === 0).forEach((g, n) => rampa(n % 2 ? 'MinitreesEntrada' : 'MinitreesJardin', g.t, Math.min(f.e, g.t + barLen), warm, 70, 15));
+  } else if (modo === 'nieve') { // nieve cayendo; las notas encienden estrellas en blanco, de derecha a izquierda
+    ponerFondo(f.s, f.e, f.P, br0, ['Matrix', 'Megatree', 'Snows'], f.primera ? 1.5 : 0, 0.4);
+    add('Matrix', 'Snowflakes', `E_SLIDER_Snowflakes_Count=35,E_SLIDER_Snowflakes_Speed=${Math.round(5 * P.vel)},E_SLIDER_Snowflakes_Type=2,T_TEXTCTRL_Fadein=1.0`, [W, AZ], f.s, f.e, 45);
+    add('Megatree', 'Meteors', 'E_SLIDER_Meteors_Count=6,E_SLIDER_Meteors_Length=30,E_CHOICE_Meteors_Effect=Down,E_SLIDER_Meteors_Speed=4,T_TEXTCTRL_Fadein=1.0', [W, f.P[0]], f.s, f.e, 50);
+    add('Snows', 'Twinkle', 'E_SLIDER_Twinkle_Count=40,E_SLIDER_Twinkle_Steps=30', [W], f.s, f.e, 55);
+    let n = 0;
+    A.onsets.filter(t => t >= f.s && t < f.e).filter((t, i, arr) => i === 0 || t - arr[i - 1] > 300)
+      .forEach(t => pulso(ST[ST.length - 1 - ((n++) % ST.length)], t, 1100, W, 75));
+    return;
+  } else if (modo === 'galaxia') { // megatree girando despacio, guirnaldas en los arcos; la melodia salta entre los minitrees
+    ponerFondo(f.s, f.e, f.P, br0, ['Megatree', 'Arcos', 'MinitreesJardin', 'MinitreesEntrada', 'Minitrees'], f.primera ? 1.5 : 0, 0.4);
+    add('Megatree', 'Galaxy', `E_SLIDER_Galaxy_CenterX=50,E_SLIDER_Galaxy_CenterY=50,E_SLIDER_Galaxy_Start_Radius=1,E_SLIDER_Galaxy_End_Radius=100,E_SLIDER_Galaxy_Start_Width=10,E_SLIDER_Galaxy_End_Width=50,E_SLIDER_Galaxy_Revolutions=${Math.round(360 * P.vel)},E_SLIDER_Galaxy_Duration=100,E_CHECKBOX_Galaxy_Blend_Edges=1,T_TEXTCTRL_Fadein=1.0`, [f.P[0], f.P[1] || W], f.s, f.e, 40);
+    guirnalda('Arcos', f.s, f.e, [f.P[0], W], 'Left', Math.round((f.e - f.s) / barLen / 2), 45);
+    let n = 0;
+    A.onsets.filter(t => t >= f.s && t < f.e).filter((t, i, arr) => i === 0 || t - arr[i - 1] > 300)
+      .forEach(t => pulso((n++) % 2 ? 'MinitreesEntrada' : 'MinitreesJardin', t, 900, warm, 70));
+  } else { // estrellas (v9): fondo calido, estrellas de izquierda a derecha con la melodia
+    ponerFondo(f.s, f.e, f.P, br0, ['Megatree', 'Minitrees'], f.primera ? 1.5 : 0, 0.4);
+    add('Megatree', 'Twinkle', 'E_SLIDER_Twinkle_Count=15,E_SLIDER_Twinkle_Steps=50,T_TEXTCTRL_Fadein=1.0', [C], f.s, f.e, 40);
+  }
+  if (modo === 'estrellas' || caida) {
+    let n = 0;
+    A.onsets.filter(t => t >= f.s && t < f.e).filter((t, i, arr) => i === 0 || t - arr[i - 1] > 250)
+      .forEach(t => pulso(ST[(n++) % ST.length], t, 900, caida ? AZ : C, 85));
+  }
+  rampa('MegaStar', f.s, f.s + 2 * barLen, caida ? AZ : O, 25, 80); rampa('MegaStar', f.s + 2 * barLen, f.e, caida ? AZ : O, 80, 25);
+}
 
 frases.forEach((f, k) => {
   INT = f.nivel === 'media' ? 0.85 : 1;
@@ -272,26 +528,15 @@ frases.forEach((f, k) => {
   if (nivel === 'final') return;
   nucleoBelen(f.s, f.e, nivel === 'baja' || nivel === 'caida' ? 65 : 45);
 
-  if (nivel === 'baja' || nivel === 'caida') {
-    // Tranquila: fondo calido que entra con fundido largo; las estrellas siguen la melodia de izquierda a derecha
-    ponerFondo(f.s, f.e, f.P, k === 0 ? 18 : 28, nivel === 'caida' ? ['Matrix', 'Megatree', 'Minitrees'] : ['Megatree', 'Minitrees'], f.primera ? 1.5 : 0, 0.4);
-    let n = 0;
-    A.onsets.filter(t => t >= f.s && t < f.e).filter((t, i, arr) => i === 0 || t - arr[i - 1] > 250)
-      .forEach(t => pulso(ST[(n++) % 15], t, 900, nivel === 'caida' ? AZ : C, 85));
-    rampa('MegaStar', f.s, f.s + 2 * barLen, O, 25, 80); rampa('MegaStar', f.s + 2 * barLen, f.e, O, 80, 25);
-    add('Megatree', 'Twinkle', 'E_SLIDER_Twinkle_Count=15,E_SLIDER_Twinkle_Steps=50,T_TEXTCTRL_Fadein=1.0', nivel === 'caida' ? [B, W] : [C], f.s, f.e, 40);
-    if (nivel === 'caida') {
-      add('Matrix', 'Meteors', 'E_SLIDER_Meteors_Count=8,E_SLIDER_Meteors_Length=25,E_CHOICE_Meteors_Effect=Down,E_SLIDER_Meteors_Speed=6,T_TEXTCTRL_Fadein=0.8', [W, AZ], f.s, f.e, 60);
-      gs.filter(g => g.p === 0).forEach(g => pulso('Snows', g.t, barLen, AZ, 70));
-    }
-    return;
-  }
+  if (nivel === 'baja' || nivel === 'caida') { tranquila(f, k, gs, nivel); f.escena = nivel === 'caida' ? 'caida-' + P.caida : P.tranquila; return; }
 
-  const plan = PLAN[nivel];
-  let nombre = plan[cuenta[nivel]++ % plan.length];
-  if (k > 0 && frases[k - 1].escena === nombre) nombre = plan[cuenta[nivel]++ % plan.length]; // no repetir escena seguida
+  const nombre = siguienteEscena(nivel, f, k > 0 ? frases[k - 1].escena : null);
   const protas = ESC[nombre](f, gs, a, b);
-  if (nombre !== 'fluida') ponerFondo(f.s, f.e, f.P, nivel === 'media' ? 38 : 40, protas, f.primera ? 0.8 : 0.3, 0.3);
+  // v10: las escenas de pulsos sueltos dejaban la casa casi a oscuras en lo mas fuerte (medido: rayos 13, fuegos 19,
+  // espejo 22, ola 27 de brillo medio frente a 20 en la intro tranquila) y el brillo dejaba de seguir al volumen. Llevan
+  // cama de fondo en la capa de abajo bajo sus elementos de pulsos (los golpes siguen destacando encima).
+  const CAMA = { rayos: ['Matrix'], fuegos: ['Snows'], espejo: [], ola: ['Tejado'], galaxia: ['Megatree', 'Arcos'], escalera: ['Megatree'], candy: ['Tejado', 'Cornisa', 'EntreBolas', 'Arcos', 'Megatree'] };
+  if (nombre !== 'fluida') ponerFondo(f.s, f.e, f.P, CAMA[nombre] ? (nivel === 'alta' ? 48 : 30) : (nivel === 'media' ? 32 : 58), CAMA[nombre] || protas, f.primera ? 0.8 : 0, 0, true);
   f.escena = nombre;
 });
 
@@ -301,21 +546,73 @@ secciones.forEach((sec, n) => {
   const t = sec.s;
   // Subida: en el compas anterior a una parte fuerte, barridos cada medio golpe que se aceleran y brillo creciente
   if (sec.sube) {
-    const s0 = t - barLen;
-    for (let q = 0; q < 8; q++) barrido('Matrix', s0 + q * beatLen / 2, s0 + (q + 1) * beatLen / 2, [W], q % 2 ? 'Left' : 'Right');
-    rampa('Megatree', s0, t, W, 0, 70);
-    chase('Arcos', s0, t, [W, sec.P[0]], 'Left-Right', 4);
-    // Golpe de toda la casa justo en el primer tiempo de la seccion
-    pulso('Todo', t, beatLen * 1.5, W, 100, 0);
+    const s0 = t - barLen, c0 = sec.P[0];
+    if (P.subida === 'estrobo') { // destellos que se aceleran: negras, corcheas, semicorcheas
+      [[0, 1], [1, 0.5], [2, 0.5], [3, 0.25]].forEach(([q, paso]) => { for (let u = 0; u < 1 - 1e-6; u += paso) { const tt = s0 + (q + u) * beatLen; ['Snows', 'Cornisa', 'Matrix'].forEach(m => pulso(m, tt, beatLen * paso * 0.5, W, 60 + 13 * q)); } });
+      rampa('Megatree', s0, t, c0, 0, 70);
+    } else if (P.subida === 'ola') { // la casa se va llenando de izquierda a derecha, un elemento por corchea
+      ORDEN_LR.forEach((m, j) => fijo(m, s0 + j * barLen / ORDEN_LR.length, t, j % 2 ? W : c0, 40 + 8 * j));
+      chase('Tejado', s0, t, [W, c0], 'Left-Right', 4);
+    } else if (P.subida === 'redoble') { // redoble en semicorcheas sobre MegaStar y matriz con brillo creciente
+      for (let q = 0; q < 16; q++) ['MegaStar', 'Matrix'].forEach(m => pulso(m, s0 + q * beatLen / 4, beatLen / 8, q % 2 ? c0 : W, 30 + 4.5 * q));
+      rampa('Arcos', s0, t, c0, 0, 80);
+    } else { // barridos (v9)
+      for (let q = 0; q < 8; q++) barrido('Matrix', s0 + q * beatLen / 2, s0 + (q + 1) * beatLen / 2, [W], q % 2 ? 'Left' : 'Right');
+      rampa('Megatree', s0, t, W, 0, 70);
+      chase('Arcos', s0, t, [W, c0], 'Left-Right', 4);
+    }
+    // Golpe de toda la casa justo en el primer tiempo de la seccion (blanco, color de la seccion u onda)
+    if (P.entrada === 'onda') { onda('Megatree', t, t + beatLen * 2, W); add('Matrix', 'Ripple', 'E_CHOICE_Ripple_Movement=Explode,E_CHOICE_Ripple_Object_To_Draw=Circle,E_SLIDER_Ripple_Thickness=3,E_TEXTCTRL_Ripple_Cycles=1.0', [W], t, t + beatLen * 1.5); pulso('Todo', t, beatLen, c0, 100, 0); }
+    else pulso('Todo', t, beatLen * 1.5, P.entrada === 'color' ? c0 : W, 100, 0);
   } else if (sec.nivel === 'caida') {
     // Al bajar: toda la casa se apaga con un fundido de un compas antes de entrar el azul
     rampa('Todo', t - beatLen, t + beatLen, W, 40, 0);
   }
 });
 
+// ---- v9: lo que no cae en la rejilla tambien suena ----
+// En las secuencias a mano ~20-30 % de los efectos empiezan en notas de melodia/voz que no son golpe ni contratiempo,
+// y en las partes fuertes ~20 % son destellos de semicorchea (< medio golpe). Aqui se anaden encima de la escena.
+{
+  const rej = [...beats, ...A.offbeats.map(o => o[0])].sort((x, y) => x - y);
+  const dist = t => { let lo = 0, hi = rej.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (rej[m] < t) lo = m; else hi = m; } return Math.min(Math.abs(rej[lo] - t), Math.abs(rej[hi] - t)); };
+  const fuerzaNota = t => { let best = 0; for (const n of (A.ritmo && A.ritmo.nota) || []) if (Math.abs(n[0] - t) <= 30 && n[1] > best) best = n[1]; return best; };
+  // v10: quien sigue la melodia cambia segun la cancion
+  const MEL = { estrellas: [...ST.filter((_, i) => i % 2 === 0), 'VentanaHab', 'VentanaTej'], minitrees: ['MinitreesJardin', 'MinitreesEntrada'],
+    bolas: ['BolasJardin', 'BolasEntrada', 'EntreBolas'], ventanas: ['VentanaHab', 'VentanaTej', 'MegaStar'] }[P.melodia];
+  let nm = 0, ns = 0, cm = 0;
+  for (const f of frases) {
+    if (!['media', 'alta'].includes(f.nivel)) continue;
+    const [a, b] = f.P;
+    // Melodia/voz fuera de la rejilla (>= 60 ms de golpe y contratiempo), con fuerza suficiente
+    let ult = -1e9;
+    for (const t of A.onsets) {
+      if (t < f.s || t >= f.e || dist(t) < 60 || t - ult < beatLen * 0.45) continue;
+      const fz = fuerzaNota(t); if (fz < 0.35) continue;
+      pulso(MEL[(cm++) % MEL.length], t, beatLen * 0.6, cm % 2 ? a : W, Math.round(55 + 45 * fz));
+      ult = t; nm++;
+    }
+    // Semicorcheas: platos fuertes a 1/4 o 3/4 de golpe en las partes altas -> destello muy corto
+    if (f.nivel !== 'alta') continue;
+    for (const h of (A.ritmo && A.ritmo.hat) || []) {
+      const [t, fz] = h; if (t < f.s || t >= f.e || fz < 0.6) continue;
+      const i = beats.findIndex((x, j) => t < (beats[j + 1] || 1e12)); if (i < 0) continue;
+      const fr = ((t - beats[i]) / beatLen) % 0.5; if (Math.abs(fr - 0.25) > 0.08) continue;
+      pulso(ns % 2 ? 'Cornisa' : 'Snows', t, beatLen * 0.25, W, Math.round(50 + 50 * fz)); ns++;
+    }
+  }
+  console.log(`v9: ${nm} notas de melodia fuera de rejilla, ${ns} semicorcheas`);
+}
+
 // ---- Acentos fuertes: destello en la MegaStar (solo donde no hay escena fluida) ----
 const tFin = finIdx > 0 ? frases[finIdx].s : END;
-A.accents.filter(t => t > 2000 && t < tFin).forEach(t => pulso('MegaStar', t, 450, W));
+// v10: el elemento que marca los acentos cambia segun la cancion
+A.accents.filter(t => t > 2000 && t < tFin).forEach(t => {
+  if (P.acento === 'Megatree') onda('Megatree', t, t + 500, W);
+  else if (P.acento === 'Matrix') add('Matrix', 'Ripple', 'E_CHOICE_Ripple_Movement=Explode,E_CHOICE_Ripple_Object_To_Draw=Circle,E_SLIDER_Ripple_Thickness=3,E_TEXTCTRL_Ripple_Cycles=1.0', [W], t, t + 500);
+  else if (P.acento === 'Snows') { pulso('Snows', t, 300, W); pulso('Cornisa', t, 300, W); }
+  else pulso('MegaStar', t, 450, W);
+});
 
 // ---- Final: el belen y la estrella se quedan y se apagan con la musica ----
 if (finIdx > 0) {
@@ -323,8 +620,12 @@ if (finIdx > 0) {
   rampa('MegaStar', tFin, END, O, 90, 0); rampa('Megatree', tFin, tFin + 2 * barLen, C, 60, 0);
   fondo('Tejado', 'On', 'E_TEXTCTRL_Eff_On_Start=40,E_TEXTCTRL_Eff_On_End=0', [C], tFin, END - 2000, undefined, 0, 0);
   let n = 0;
-  A.onsets.filter(t => t >= tFin && t < END - 1000).filter((t, i, a) => i === 0 || t - a[i - 1] > 400)
-    .forEach(t => pulso(ST[(n++) % 15], t, 1200, C, Math.max(20, 80 - 60 * (t - tFin) / (END - tFin))));
+  if (P.final === 'estrellas') { // las estrellas se quedan encendidas y se apagan una a una de izquierda a derecha
+    ST.forEach((m, j) => rampa(m, tFin, tFin + (END - tFin) * (j + 1) / (ST.length + 1), C, 70, 0));
+  } else if (P.final === 'galaxia') { // el megatree se recoge hacia dentro
+    add('Megatree', 'Galaxy', 'E_SLIDER_Galaxy_CenterX=50,E_SLIDER_Galaxy_CenterY=50,E_SLIDER_Galaxy_Start_Radius=100,E_SLIDER_Galaxy_End_Radius=1,E_SLIDER_Galaxy_Start_Width=40,E_SLIDER_Galaxy_End_Width=5,E_SLIDER_Galaxy_Revolutions=360,E_SLIDER_Galaxy_Duration=100,E_CHECKBOX_Galaxy_Inward=1,T_TEXTCTRL_Fadeout=1.5', [O, C], tFin + 2 * barLen, END - 500, 60);
+  } else A.onsets.filter(t => t >= tFin && t < END - 1000).filter((t, i, a) => i === 0 || t - a[i - 1] > 400)
+    .forEach(t => pulso(ST[(n++) % ST.length], t, 1200, C, Math.max(20, 80 - 60 * (t - tFin) / (END - tFin))));
 }
 
 // ---- Pistas de tiempo ----
@@ -375,6 +676,9 @@ function fluidez() {
     for (let i = 0; i < lista.length - 1; i++) {
       const a = lista[i], b = lista[i + 1];
       if (Math.abs(b.startTime - a.endTime) > 30) continue;
+      // con ritmo, corte seco (como en las secuencias a mano); el fundido cruzado solo en partes tranquilas
+      const fr = frases.find(q => +b.startTime >= q.s && +b.startTime < q.e);
+      if (fr && ['media', 'alta'].includes(fr.nivel)) continue;
       const solape = snap(beatLen * 0.5), fsec = (beatLen / 1000).toFixed(2);
       a.endTime = String(+a.endTime + solape);
       a.settings = a.settings.replace(/,?T_TEXTCTRL_Fadeout=[^,]*/, '') + (a.settings ? ',' : '') + `T_TEXTCTRL_Fadeout=${fsec}`;
@@ -397,13 +701,26 @@ function fluidez() {
 fluidez();
 
 asignarCapas();
+// .xsq minimo (sin xLights) con los efectos, para medirlo con cruzar.js antes de generar de verdad
+function volcar(ruta) {
+  const db = [], idx = new Map(), pals = [], pidx = new Map(), porEl = {};
+  const id = (m, map, v) => { if (!map.has(v)) { map.set(v, m.length); m.push(v); } return map.get(v); };
+  for (const x of efectos) (porEl[x.target] = porEl[x.target] || {})[x.layer] = [...((porEl[x.target] || {})[x.layer] || []), x];
+  const esc = v => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const els = Object.entries(porEl).map(([el, capas]) => `<Element type="model" name="${esc(el)}">` + Object.keys(capas).sort().map(L =>
+    '<EffectLayer>' + capas[L].sort((p, q) => p.startTime - q.startTime).map(x => `<Effect ref="${id(db, idx, x.settings)}" name="${x.effect}" startTime="${x.startTime}" endTime="${x.endTime}" palette="${id(pals, pidx, x.palette)}"/>`).join('') + '</EffectLayer>').join('') + '</Element>');
+  fs.writeFileSync(ruta, `<xsequence><head><sequenceDuration>${(END / 1000).toFixed(3)}</sequenceDuration></head><ColorPalettes>${pals.map(p => '<ColorPalette>' + esc(p) + '</ColorPalette>').join('')}</ColorPalettes><EffectDB>${db.map(d => '<Effect>' + esc(d) + '</Effect>').join('')}</EffectDB><ElementEffects>${els.join('')}</ElementEffects></xsequence>`);
+  console.log('Volcado de prueba:', ruta);
+}
 (async () => {
   const cnt = {}; efectos.forEach(e => cnt[e.target] = (cnt[e.target] || 0) + 1);
   console.log(`Efectos: ${efectos.length}`);
   if (omitidos.size) console.log('Roles sin elemento en este layout (omitidos):', [...omitidos].join(', '));
   console.log('Escenas:', frases.map(f => f.escena || f.nivel).join(', '));
   console.log('Por elemento:', Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' '));
-  if (process.argv.includes('--solo-stats')) return;
+  const iv = process.argv.indexOf('--volcar');
+  if (iv > 0) volcar(process.argv[iv + 1]);
+  if (process.argv.includes('--solo-stats') || iv > 0) return;
 
   const open = await xl({ cmd: 'getOpenSequence' }).catch(() => null);
   if (open && open.seq) await xl({ cmd: 'closeSequence', force: 'true', quiet: 'true' });
@@ -417,6 +734,7 @@ asignarCapas();
     }
   }
   console.log(`Anadidos ${ok}/${efectos.length}`);
+  try { const m = fs.existsSync(MEMO) ? JSON.parse(fs.readFileSync(MEMO, 'utf8')) : {}; m[CLAVE] = { ...P, semilla: SEMILLA, fecha: new Date().toISOString().slice(0, 10) }; fs.writeFileSync(MEMO, JSON.stringify(m, null, 1)); } catch (e) { console.log('No se pudo guardar la personalidad:', e.message); }
   await xl({ cmd: 'saveSequence', seq: XSQ });
   await xl({ cmd: 'closeSequence', force: 'true', quiet: 'true' });
   meterPistas();
