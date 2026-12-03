@@ -157,6 +157,8 @@ function setVolumen(volumen) {
     let action3 = URL_SET_VOLUME(volumen)
     axios.post(action3)
         .then(() => console.log(now() + ' ' + 'Volumen al ' + volumen + ': ' + action3))
+        // sin catch, si xSchedule no esta abierto el rechazo sin capturar tumbaba todo el servidor
+        .catch(e => console.log(now() + ' ' + 'No se pudo poner el volumen al ' + volumen + ' (xSchedule no responde): ' + e.message))
 }
 
 function setVolumenFueraDeHora(volumen) {
