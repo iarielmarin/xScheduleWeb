@@ -174,7 +174,7 @@ let finIdx = -1;
 for (let k = frases.length - 1; k > 3; k--) { if (frases[k].en < 0.2 * ESC_E) finIdx = k; else break; }
 if (finIdx > 0 && frases[finIdx].s < END * 0.75) finIdx = -1;
 frases.forEach((f, k) => {
-  f.caida = k > 0 && frases[k - 1].en - f.en > 0.15 * ESC_E;
+  f.caida = k > 0 && frases[k - 1].en - f.en > 0.15 * ESC_E && f.en < 0.62 * ESC_E; // v10: si sigue en nivel alto no es una caida (p.ej. tras un golpe de intro)
   f.nivel = finIdx > 0 && k >= finIdx ? 'final' : f.caida ? 'caida' : f.en < 0.35 * ESC_E ? 'baja' : f.en < 0.62 * ESC_E ? 'media' : 'alta';
 });
 // Secciones = frases consecutivas del mismo nivel; cada seccion tiene su paleta fija
